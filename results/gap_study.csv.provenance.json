@@ -1,7 +1,7 @@
 {
- "fingerprint": "5c20df830e32715d8f5c405af1f3c87d418d5e9f2daef98c954b49d3d27f2327",
+ "fingerprint": "e809c6e9bb60e695e14bdc0347a7823a37e996f3f8eaa3aea6ca532a1b649f88",
  "mixed_code_versions": false,
- "date": "2026-10-21 09:22",
- "python": "3.13.16",
+ "date": "2026-12-01 11:16",
+ "python": "3.13.18",
  "numpy": "2.5.3"
 }

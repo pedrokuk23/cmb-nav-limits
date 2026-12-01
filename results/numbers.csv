@@ -1,0 +1,492 @@
+macro,value,source
+AttOneArcsec,0.28,ratio_study.csv attitude
+AttOneArcsecFac,3.1,ratio_study.csv attitude
+AttOneMas,0.090,ratio_study.csv attitude
+AttTenMas,0.089,ratio_study.csv attitude
+AttTenthArcsec,0.094,ratio_study.csv attitude
+AttTenthArcsecPct,5,ratio_study.csv attitude
+AutoAnaLos,0.0032,deep_space_calibrated_study.csv
+AutoAnaLosMm,3.2,deep_space_calibrated_study.csv
+AutoAnaSky,0.0039,deep_space_calibrated_study.csv
+AutoAnaSkyCm,0.39,deep_space_calibrated_study.csv
+AutoAnaSkyMm,3.9,deep_space_calibrated_study.csv
+AutoDynLos,0.31,deep_space_calibrated_study.csv
+AutoDynLosMm,310,deep_space_calibrated_study.csv
+AutoDynSky,0.40,deep_space_calibrated_study.csv
+AutoDynSkyCm,40,deep_space_calibrated_study.csv
+AutoDynSkyMm,400,deep_space_calibrated_study.csv
+AutoImuLos,0.014,deep_space_calibrated_study.csv
+AutoImuLosMm,14,deep_space_calibrated_study.csv
+AutoImuSky,0.042,deep_space_calibrated_study.csv
+AutoImuSkyCm,4.2,deep_space_calibrated_study.csv
+AutoImuSkyMm,42,deep_space_calibrated_study.csv
+AutoLimitLos,0.011,deep_space_calibrated_study.csv
+AutoLimitLosMm,11,deep_space_calibrated_study.csv
+AutoLimitSky,0.016,deep_space_calibrated_study.csv
+AutoLimitSkyCm,1.6,deep_space_calibrated_study.csv
+AutoLimitSkyMm,16,deep_space_calibrated_study.csv
+AutoMetroLos,0.026,deep_space_calibrated_study.csv
+AutoMetroLosMm,26,deep_space_calibrated_study.csv
+AutoMetroSky,0.036,deep_space_calibrated_study.csv
+AutoMetroSkyCm,3.6,deep_space_calibrated_study.csv
+AutoMetroSkyMm,36,deep_space_calibrated_study.csv
+AutoRatioLos,0.088,deep_space_calibrated_study.csv
+AutoRatioLosMm,88,deep_space_calibrated_study.csv
+AutoRatioSky,0.12,deep_space_calibrated_study.csv
+AutoRatioSkyCm,12,deep_space_calibrated_study.csv
+AutoRatioSkyMm,120,deep_space_calibrated_study.csv
+AutoReqLos,0.11,deep_space_calibrated_study.csv
+AutoReqLosMm,110,deep_space_calibrated_study.csv
+AutoReqSky,0.15,deep_space_calibrated_study.csv
+AutoReqSkyCm,15,deep_space_calibrated_study.csv
+AutoReqSkyMm,150,deep_space_calibrated_study.csv
+AutoXnavLos,0.0017,deep_space_calibrated_study.csv
+AutoXnavLosMm,1.7,deep_space_calibrated_study.csv
+AutoXnavSky,0.0035,deep_space_calibrated_study.csv
+AutoXnavSkyCm,0.35,deep_space_calibrated_study.csv
+AutoXnavSkyMm,3.5,deep_space_calibrated_study.csv
+BudgetA,5.63,floor_budget_study.csv
+BudgetAB,1.4,floor_budget_study.csv
+BudgetB,8.13,floor_budget_study.csv
+BudgetBC,2.4,floor_budget_study.csv
+BudgetC,19.2,floor_budget_study.csv
+BudgetCD,85,floor_budget_study.csv
+BudgetD,35.5,floor_budget_study.csv
+BudgetE,35.5,floor_budget_study.csv
+BudgetF,31.1,floor_budget_study.csv
+BudgetG,31.1,floor_budget_study.csv
+BudgetH,29.7,floor_budget_study.csv
+BudgetPenalty,5.3,floor_budget_study.csv
+BudgetWithinD,79,floor_budget_study.csv
+BudgetWithinE,79,floor_budget_study.csv
+CalLimitBias,0.017,deep_space_calibration_fit.csv
+CalLimitBiasMm,17,deep_space_calibration_fit.csv
+CalLimitSig,0.12,deep_space_calibration_fit.csv
+CalLimitSigMm,120,deep_space_calibration_fit.csv
+CalMetroBias,0.098,deep_space_calibration_fit.csv
+CalMetroBiasMm,98,deep_space_calibration_fit.csv
+CalMetroSig,0.24,deep_space_calibration_fit.csv
+CalMetroSigMm,240,deep_space_calibration_fit.csv
+CalRatioBias,0.35,deep_space_calibration_fit.csv
+CalRatioBiasMm,350,deep_space_calibration_fit.csv
+CalRatioSig,0.88,deep_space_calibration_fit.csv
+CalRatioSigMm,880,deep_space_calibration_fit.csv
+CalReqBias,0.46,deep_space_calibration_fit.csv
+CalReqBiasMm,460,deep_space_calibration_fit.csv
+CalReqSig,1.1,deep_space_calibration_fit.csv
+CalReqSigMm,1100,deep_space_calibration_fit.csv
+CdClkElevenEstSkyCm,0.35,competitor_deep.csv
+CdClkElevenEstSkyMm,3.5,competitor_deep.csv
+CdClkElevenSkyCm,0.83,competitor_deep.csv
+CdClkElevenSkyMm,8.3,competitor_deep.csv
+CdClkTwelveEstSkyCm,0.35,competitor_deep.csv
+CdClkTwelveEstSkyMm,3.5,competitor_deep.csv
+CdClkTwelveSkyCm,0.36,competitor_deep.csv
+CdClkTwelveSkyMm,3.6,competitor_deep.csv
+CdDynSkyCm,40,competitor_deep.csv
+CdDynSkyMm,400,competitor_deep.csv
+CdDynUnkSkyCm,40,competitor_deep.csv
+CdDynUnkSkyMm,400,competitor_deep.csv
+CdImuBOneSkyCm,4.2,competitor_deep.csv
+CdImuBOneSkyMm,42,competitor_deep.csv
+CdImuBTenSkyCm,6.0,competitor_deep.csv
+CdImuBTenSkyMm,60,competitor_deep.csv
+CdImuBThirtySkyCm,14,competitor_deep.csv
+CdImuBThirtySkyMm,140,competitor_deep.csv
+CdImuBThreeSkyCm,4.4,competitor_deep.csv
+CdImuBThreeSkyMm,44,competitor_deep.csv
+CdImuSkyCm,4.2,competitor_deep.csv
+CdImuSkyMm,42,competitor_deep.csv
+CdImuUnkSkyCm,4.2,competitor_deep.csv
+CdImuUnkSkyMm,42,competitor_deep.csv
+CdLimitSkyCm,1.6,competitor_deep.csv
+CdLimitSkyMm,16,competitor_deep.csv
+CdLimitUnkSkyCm,4.5,competitor_deep.csv
+CdLimitUnkSkyMm,45,competitor_deep.csv
+CdXnavSTenSkyCm,1.0,competitor_deep.csv
+CdXnavSTenSkyMm,10,competitor_deep.csv
+CdXnavSThirtySkyCm,1.3,competitor_deep.csv
+CdXnavSThirtySkyMm,13,competitor_deep.csv
+CdXnavSThreeSkyCm,0.57,competitor_deep.csv
+CdXnavSThreeSkyMm,5.7,competitor_deep.csv
+CdXnavSkyCm,0.35,competitor_deep.csv
+CdXnavSkyMm,3.5,competitor_deep.csv
+CdXnavUnkSkyCm,2.2,competitor_deep.csv
+CdXnavUnkSkyMm,22,competitor_deep.csv
+CgClkElevenEstMm,3.0,competitor_gap.csv
+CgClkElevenMm,11,competitor_gap.csv
+CgClkTenEstMm,3.0,competitor_gap.csv
+CgClkTenMm,100,competitor_gap.csv
+CgClkTwelveEstMm,3.1,competitor_gap.csv
+CgClkTwelveMm,3.3,competitor_gap.csv
+CgDyn,0.48,competitor_gap.csv
+CgDynMm,480,competitor_gap.csv
+CgDynUnk,0.48,competitor_gap.csv
+CgDynUnkMm,480,competitor_gap.csv
+CgImu,0.0061,competitor_gap.csv
+CgImuAll,0.021,competitor_gap.csv
+CgImuAllMm,21,competitor_gap.csv
+CgImuBOne,0.0074,competitor_gap.csv
+CgImuBOneMm,7.4,competitor_gap.csv
+CgImuBTen,0.048,competitor_gap.csv
+CgImuBTenMm,48,competitor_gap.csv
+CgImuBThirty,0.14,competitor_gap.csv
+CgImuBThirtyMm,140,competitor_gap.csv
+CgImuBThree,0.015,competitor_gap.csv
+CgImuBThreeMm,15,competitor_gap.csv
+CgImuMis,0.0063,competitor_gap.csv
+CgImuMisMm,6.3,competitor_gap.csv
+CgImuMm,6.1,competitor_gap.csv
+CgImuSf,0.0099,competitor_gap.csv
+CgImuSfMm,9.9,competitor_gap.csv
+CgImuUnk,0.0061,competitor_gap.csv
+CgImuUnkMm,6.1,competitor_gap.csv
+CgLimitUnk,0.12,competitor_gap.csv
+CgLimitUnkMm,120,competitor_gap.csv
+CgMetroUnk,0.22,competitor_gap.csv
+CgMetroUnkMm,220,competitor_gap.csv
+CgXnav,0.0029,competitor_gap.csv
+CgXnavMm,2.9,competitor_gap.csv
+CgXnavSTen,0.019,competitor_gap.csv
+CgXnavSTenMm,19,competitor_gap.csv
+CgXnavSThirty,0.056,competitor_gap.csv
+CgXnavSThirtyMm,56,competitor_gap.csv
+CgXnavSThree,0.0061,competitor_gap.csv
+CgXnavSThreeMm,6.1,competitor_gap.csv
+CgXnavUnk,0.048,competitor_gap.csv
+CgXnavUnkMm,48,competitor_gap.csv
+CgXnavUnkSigMm,120,competitor_gap.csv
+CmbWithinWorstAxis,93,consistency_study.csv
+CompGalilean,0.0297,robustness_study.csv composition
+CompRelTruthGalFilter,0.0293,robustness_study.csv composition
+CompRelativistic,0.0297,robustness_study.csv composition
+DeepDsnAnaMm,4.5,deep_space_calibrated_study.csv
+DeepDsnGain,2.6,deep_space_calibrated_study.csv
+DeepDsnLimitCm,1.6,deep_space_calibrated_study.csv
+DeepDsnLimitKm,240,deep_space_calibrated_study.csv
+DeepDsnMetroCm,3.3,deep_space_calibrated_study.csv
+DeepDsnRatioCm,4.1,deep_space_calibrated_study.csv
+DeepDsnReqCm,4.1,deep_space_calibrated_study.csv
+DeepMonthlyCm,4.1,deep_space_study.csv
+DeepMonthlyKm,670,deep_space_study.csv
+DeepWeeklyDdorCm,0.80,deep_space_study.csv
+DeepWeeklyDdorKm,45,deep_space_study.csv
+DistFiveCmbCm,1.5,validation_full.csv / validation_reduced.csv
+DistFiveDsnCm,3.3,validation_full.csv / validation_reduced.csv
+DistHundredCmbCm,1.6,validation_full.csv / validation_reduced.csv
+DistHundredDsnCm,4.1,validation_full.csv / validation_reduced.csv
+DistThirtyCmbCm,1.6,validation_full.csv / validation_reduced.csv
+DistThirtyDsnCm,3.8,validation_full.csv / validation_reduced.csv
+DistThreeHundredCmbCm,1.6,validation_full.csv / validation_reduced.csv
+DistThreeHundredDsnCm,4.2,validation_full.csv / validation_reduced.csv
+DynNoAnomHiMm,7,gap_study.csv
+DynNoAnomLoMm,3,gap_study.csv
+FiltEkfErr,0.176,consistency_study.csv req seeds 1-2
+FiltEkfNees,2.91,consistency_study.csv
+FiltPfErr,0.185,consistency_study.csv req seeds 1-2
+FiltPfNees,2.94,consistency_study.csv
+FiltUkfErr,0.178,consistency_study.csv req seeds 1-2
+FiltUkfNees,2.93,consistency_study.csv
+GainADiffHundred,0.31,ratio_study.csv gain
+GainADiffOne,0.23,ratio_study.csv gain
+GainADiffTen,0.32,ratio_study.csv gain
+GainATotHundred,0.27,ratio_study.csv gain
+GainATotOne,0.26,ratio_study.csv gain
+GainATotTen,0.26,ratio_study.csv gain
+GainBDiffHundred,0.25,ratio_study.csv gain_met
+GainBDiffOne,0.12,ratio_study.csv gain_met
+GainBDiffTen,0.19,ratio_study.csv gain_met
+GainBTotHundred,0.097,ratio_study.csv gain_met
+GainBTotOne,0.088,ratio_study.csv gain_met
+GainBTotTen,0.088,ratio_study.csv gain_met
+GapAnaMm,5.9,deep_space_calibrated_study.csv
+GapDyn,0.48,ratio_study.csv levels
+GapImuHi,6.7,ratio_study.csv levels bootstrap 68%
+GapImuHiNf,7.2,ratio_study.csv levels bootstrap 95%
+GapImuLo,5.6,ratio_study.csv levels bootstrap 68%
+GapImuLoNf,5.0,ratio_study.csv levels bootstrap 95%
+GapImuMm,6.2,ratio_study.csv levels
+GapLimitCm,3.0,ratio_study.csv levels
+GapLimitHi,3.3,ratio_study.csv levels bootstrap 68%
+GapLimitHiNf,3.6,ratio_study.csv levels bootstrap 95%
+GapLimitLo,2.6,ratio_study.csv levels bootstrap 68%
+GapLimitLoNf,2.3,ratio_study.csv levels bootstrap 95%
+GapLimitMm,29.7,ratio_study.csv levels
+GapLimitNoZodiCm,2.9,ratio_study.csv levels
+GapLimitZodiRW,0.21,ratio_study.csv levels
+GapLimitZodiRWWithin,27,ratio_study.csv levels
+GapMetro,0.089,ratio_study.csv levels
+GapMetroHi,0.098,ratio_study.csv levels bootstrap 68%
+GapMetroHiNf,0.11,ratio_study.csv levels bootstrap 95%
+GapMetroLo,0.079,ratio_study.csv levels bootstrap 68%
+GapMetroLoNf,0.070,ratio_study.csv levels bootstrap 95%
+GapRatio,0.28,ratio_study.csv levels
+GapReq,0.33,ratio_study.csv levels
+GapToday,0.49,ratio_study.csv levels
+GapXnavHi,3.3,ratio_study.csv levels bootstrap 68%
+GapXnavHiNf,3.7,ratio_study.csv levels bootstrap 95%
+GapXnavLo,2.5,ratio_study.csv levels bootstrap 68%
+GapXnavLoNf,2.3,ratio_study.csv levels bootstrap 95%
+GapXnavMm,2.9,ratio_study.csv levels
+IdealNetOne,0.30,gap_study.csv
+IdealNetOneRatio,0.57,gap_study.csv
+IdealNetPtThree,0.21,gap_study.csv
+IdealNetPtThreeRatio,0.39,gap_study.csv
+ImuBiasCross,6,competitor_gap.csv
+IntAutoImuHiCm,4.4,seed_intervals.csv
+IntAutoImuHiNfCm,4.6,seed_intervals.csv
+IntAutoImuLoCm,4.0,seed_intervals.csv
+IntAutoImuLoNfCm,3.9,seed_intervals.csv
+IntAutoLimitHiCm,1.7,seed_intervals.csv
+IntAutoLimitHiNfCm,1.8,seed_intervals.csv
+IntAutoLimitLoCm,1.5,seed_intervals.csv
+IntAutoLimitLoNfCm,1.5,seed_intervals.csv
+IntAutoXnavHiCm,0.37,seed_intervals.csv
+IntAutoXnavHiNfCm,0.38,seed_intervals.csv
+IntAutoXnavLoCm,0.33,seed_intervals.csv
+IntAutoXnavLoNfCm,0.31,seed_intervals.csv
+IntDsnLimitHiCm,1.7,seed_intervals.csv
+IntDsnLimitHiNfCm,1.8,seed_intervals.csv
+IntDsnLimitLoCm,1.5,seed_intervals.csv
+IntDsnLimitLoNfCm,1.4,seed_intervals.csv
+IntDsnOnlyHiCm,4.3,seed_intervals.csv
+IntDsnOnlyHiNfCm,4.5,seed_intervals.csv
+IntDsnOnlyLoCm,3.9,seed_intervals.csv
+IntDsnOnlyLoNfCm,3.8,seed_intervals.csv
+KappaHundredthCm,3.1,chromatic_study.csv
+KappaHundredthPct,0,chromatic_study.csv
+KappaOneCm,11,chromatic_study.csv
+KappaOnePct,250,chromatic_study.csv
+KappaTenthCm,4.0,chromatic_study.csv
+KappaTenthPct,29,chromatic_study.csv
+LimitOverImu,4.8,ratio_study.csv levels
+LoadLimOneThousand,0.0778,robustness_study.csv load_limit
+LoadLimOneThousandFac,2.6,robustness
+LoadLimThirty,0.0301,robustness_study.csv load_limit
+LoadLimThree,0.0297,robustness_study.csv load_limit
+LoadLimThreeHundred,0.0405,robustness_study.csv load_limit
+LoadLimThreeHundredPct,36,robustness
+LoadLimThreeThousand,0.133,robustness_study.csv load_limit
+LoadMetOneThousand,0.12,ratio_study.csv load
+LoadMetOneThousandPct,32,ratio_study load
+LoadMetThirty,0.089,ratio_study.csv load
+LoadMetThree,0.088,ratio_study.csv load
+LoadMetThreeHundred,0.093,ratio_study.csv load
+LoadMetThreeHundredPct,6,ratio_study load
+LoadMetThreeThousand,0.19,ratio_study.csv load
+NSeedsFull,24,ratio_study levels
+NSeedsFullWord,24,ratio_study levels
+NSeedsGap,6,gap_study.csv
+NSeedsSys,12,systematics_study.csv
+NSeedsVal,12,validation_full.csv / validation_reduced.csv
+NeesCmbHi,1.9,consistency_study.csv
+NeesCmbLo,0.92,consistency_study.csv
+NeesRefHi,1.00,consistency_study.csv
+NeesRefLo,0.88,consistency_study.csv
+NeesReq,3.17,consistency_study.csv
+NeesXnav,3.0,consistency_study.csv
+NoZodiPct,-2,validation_full.csv / validation_reduced.csv
+PfFallbacks,1,consistency_study.csv
+PfUpdates,2802,consistency_study.csv
+RecAstA,2,ratio_study.md recovery
+RecAstB,2,ratio_study.md recovery
+RecAstC,16,ratio_study.md recovery
+RecAstD,---,ratio_study.md recovery
+RecCeleA,1,ratio_study.md recovery
+RecCeleB,4,ratio_study.md recovery
+RecCeleC,20,ratio_study.md recovery
+RecCeleD,---,ratio_study.md recovery
+RecLimitA,17,ratio_study.md recovery
+RecLimitB,---,ratio_study.md recovery
+RecLimitC,---,ratio_study.md recovery
+RecLimitD,---,ratio_study.md recovery
+RecLimitDayLast,8,ratio_study.md recovery
+RecMetroA,9.5,ratio_study.md recovery
+RecMetroB,---,ratio_study.md recovery
+RecMetroC,---,ratio_study.md recovery
+RecMetroD,---,ratio_study.md recovery
+RecRatioA,14,ratio_study.md recovery
+RecRatioB,---,ratio_study.md recovery
+RecRatioC,---,ratio_study.md recovery
+RecRatioD,---,ratio_study.md recovery
+RecReqA,14,ratio_study.md recovery
+RecReqB,---,ratio_study.md recovery
+RecReqC,---,ratio_study.md recovery
+RecReqD,---,ratio_study.md recovery
+RecTodayA,---,ratio_study.md recovery
+RecTodayB,---,ratio_study.md recovery
+RecTodayC,---,ratio_study.md recovery
+RecTodayD,---,ratio_study.md recovery
+RecXnavA,5,ratio_study.md recovery
+RecXnavB,5,ratio_study.md recovery
+RecXnavC,5,ratio_study.md recovery
+RecXnavD,8,ratio_study.md recovery
+ReqOverImu,50,ratio_study.csv levels
+ReqWithinWorstAxis,75,consistency_study.csv
+ScaleAutoFiveCm,5.6,validation_full.csv / validation_reduced.csv
+ScaleAutoHalfCm,0.98,validation_full.csv / validation_reduced.csv
+ScaleAutoMaxK,3,validation_full.csv / validation_reduced.csv
+ScaleAutoOneCm,1.6,validation_full.csv / validation_reduced.csv
+ScaleAutoOneHalfCm,2.1,validation_full.csv / validation_reduced.csv
+ScaleAutoThreeCm,3.5,validation_full.csv / validation_reduced.csv
+ScaleAutoTwoCm,2.6,validation_full.csv / validation_reduced.csv
+ScaleAutoZeroCm,40,validation_full.csv / validation_reduced.csv
+ScaleDsnFiveCm,3.7,validation_full.csv / validation_reduced.csv
+ScaleDsnHalfCm,0.97,validation_full.csv / validation_reduced.csv
+ScaleDsnMaxK,5,validation_full.csv / validation_reduced.csv
+ScaleDsnOneCm,1.6,validation_full.csv / validation_reduced.csv
+ScaleDsnOneHalfCm,2.1,validation_full.csv / validation_reduced.csv
+ScaleDsnThreeCm,3.1,validation_full.csv / validation_reduced.csv
+ScaleDsnTwoCm,2.6,validation_full.csv / validation_reduced.csv
+ScaleDsnZeroCm,4.2,validation_full.csv / validation_reduced.csv
+SigmaInflationMax,1.4,consistency_study.csv
+SysLimBase,0.0295,systematics_study.csv
+SysLimSlEstThree,0.029,systematics_study.csv
+SysLimSlEstTwo,0.032,systematics_study.csv
+SysLimSlModelFour,0.029,systematics_study.csv
+SysLimSlModelThree,0.048,systematics_study.csv
+SysLimSlModelTwo,0.52,systematics_study.csv
+SysLimSlNoneFive,0.030,systematics_study.csv
+SysLimSlNoneFivePct,0.30,systematics_study.csv
+SysLimSlNoneFour,0.045,systematics_study.csv
+SysLimSlNoneFourPct,53,systematics_study.csv
+SysLimSlNoneSix,0.029,systematics_study.csv
+SysLimSlNoneSixPct,-0.039,systematics_study.csv
+SysLimSlNoneThree,0.37,systematics_study.csv
+SysLimSlNoneThreePct,1200,systematics_study.csv
+SysLimSlNoneThreeWithin,6.5,systematics_study.csv
+SysLimSsConstHundred,0.037,systematics_study.csv
+SysLimSsConstHundredPct,26,systematics_study.csv
+SysLimSsConstOne,0.029,systematics_study.csv
+SysLimSsConstTen,0.030,systematics_study.csv
+SysLimSsDriftOne,0.066,systematics_study.csv
+SysLimSsDriftOnePct,130,systematics_study.csv
+SysLimSsDriftOneWithin,19,systematics_study.csv
+SysLimSsDriftPtOne,0.030,systematics_study.csv
+SysLimSsDriftPtOnePct,2.8,systematics_study.csv
+SysLimSsDriftPtThree,0.035,systematics_study.csv
+SysLimSsDriftPtThreePct,19,systematics_study.csv
+SysLimSsDriftPtZeroThree,0.030,systematics_study.csv
+SysLimSsDriftPtZeroThreePct,0.44,systematics_study.csv
+SysLimSsDriftThree,0.18,systematics_study.csv
+SysLimSsDriftThreePct,510,systematics_study.csv
+SysLimSsEstOne,0.048,systematics_study.csv
+SysLimSsEstOneWithin,100,systematics_study.csv
+SysLimSsEstPtThree,0.032,systematics_study.csv
+SysLimSsTenD,0.087,systematics_study.csv
+SysLimSsTwoH,0.047,systematics_study.csv
+SysMetBase,0.0854,systematics_study.csv
+SysMetSlModelFour,0.085,systematics_study.csv
+SysMetSlModelThree,0.19,systematics_study.csv
+SysMetSlModelTwo,1.8,systematics_study.csv
+SysMetSlNoneFive,0.089,systematics_study.csv
+SysMetSlNoneFivePct,3.7,systematics_study.csv
+SysMetSlNoneFour,0.18,systematics_study.csv
+SysMetSlNoneFourPct,110,systematics_study.csv
+SysMetSlNoneSix,0.086,systematics_study.csv
+SysMetSlNoneSixPct,0.25,systematics_study.csv
+SysMetSlNoneThree,1.5,systematics_study.csv
+SysMetSlNoneThreePct,1600,systematics_study.csv
+SysMetSlNoneThreeWithin,6.1,systematics_study.csv
+SysMetSsDriftOne,0.10,systematics_study.csv
+SysMetSsDriftOnePct,21,systematics_study.csv
+SysMetSsDriftPtOne,0.086,systematics_study.csv
+SysMetSsDriftPtOnePct,0.38,systematics_study.csv
+SysMetSsDriftPtThree,0.087,systematics_study.csv
+SysMetSsDriftPtThreePct,2.4,systematics_study.csv
+SysMetSsDriftPtZeroThree,0.085,systematics_study.csv
+SysMetSsDriftPtZeroThreePct,0.067,systematics_study.csv
+SysMetSsDriftThree,0.19,systematics_study.csv
+SysMetSsDriftThreePct,120,systematics_study.csv
+TodayOverImu,80,ratio_study.csv levels
+TodayOverWorstDegraded,3,competitor_gap.csv
+TodayOverXnav,170,ratio_study.csv levels
+ValDevAll,42,validation_full.csv / validation_reduced.csv
+ValDevLimit,36,validation_full.csv / validation_reduced.csv
+ValDevMetro,42,validation_full.csv / validation_reduced.csv
+ValWorstCase,g30/metro,validation_full.csv / validation_reduced.csv
+VfAOneLimit,0.028,validation_full.csv / validation_reduced.csv
+VfAOneMetro,0.073,validation_full.csv / validation_reduced.csv
+VfAOneRatio,0.15,validation_full.csv / validation_reduced.csv
+VfAOneReq,0.21,validation_full.csv / validation_reduced.csv
+VfATenLimit,0.030,validation_full.csv / validation_reduced.csv
+VfATenMetro,0.088,validation_full.csv / validation_reduced.csv
+VfATenRatio,0.33,validation_full.csv / validation_reduced.csv
+VfATenReq,0.41,validation_full.csv / validation_reduced.csv
+VfCalLimit,0.029,validation_full.csv / validation_reduced.csv
+VfCalMetro,0.085,validation_full.csv / validation_reduced.csv
+VfCalRatio,0.28,validation_full.csv / validation_reduced.csv
+VfCalReq,0.36,validation_full.csv / validation_reduced.csv
+VfGEightyFiveLimit,0.032,validation_full.csv / validation_reduced.csv
+VfGEightyFiveMetro,0.10,validation_full.csv / validation_reduced.csv
+VfGEightyFiveRatio,0.33,validation_full.csv / validation_reduced.csv
+VfGEightyFiveReq,0.48,validation_full.csv / validation_reduced.csv
+VfGThirtyLimit,0.029,validation_full.csv / validation_reduced.csv
+VfGThirtyMetro,0.081,validation_full.csv / validation_reduced.csv
+VfGThirtyRatio,0.26,validation_full.csv / validation_reduced.csv
+VfGThirtyReq,0.33,validation_full.csv / validation_reduced.csv
+VfNozLimit,0.029,validation_full.csv / validation_reduced.csv
+VfNozMetro,0.082,validation_full.csv / validation_reduced.csv
+VfNozRatio,0.28,validation_full.csv / validation_reduced.csv
+VfNozReq,0.25,validation_full.csv / validation_reduced.csv
+VfTTwentyLimit,0.028,validation_full.csv / validation_reduced.csv
+VfTTwentyMetro,0.097,validation_full.csv / validation_reduced.csv
+VfTTwentyRatio,0.31,validation_full.csv / validation_reduced.csv
+VfTTwentyReq,0.32,validation_full.csv / validation_reduced.csv
+VqAOneLimit,1.0,validation_full.csv / validation_reduced.csv
+VqAOneMetro,1.1,validation_full.csv / validation_reduced.csv
+VqAOneRatio,1.0,validation_full.csv / validation_reduced.csv
+VqAOneReq,0.77,validation_full.csv / validation_reduced.csv
+VqATenLimit,1.00,validation_full.csv / validation_reduced.csv
+VqATenMetro,1.0,validation_full.csv / validation_reduced.csv
+VqATenRatio,0.97,validation_full.csv / validation_reduced.csv
+VqATenReq,1.0,validation_full.csv / validation_reduced.csv
+VqCalLimit,1.0,validation_full.csv / validation_reduced.csv
+VqCalMetro,1.0,validation_full.csv / validation_reduced.csv
+VqCalRatio,0.98,validation_full.csv / validation_reduced.csv
+VqCalReq,0.91,validation_full.csv / validation_reduced.csv
+VqGEightyFiveLimit,0.81,validation_full.csv / validation_reduced.csv
+VqGEightyFiveMetro,0.76,validation_full.csv / validation_reduced.csv
+VqGEightyFiveRatio,0.74,validation_full.csv / validation_reduced.csv
+VqGEightyFiveReq,0.63,validation_full.csv / validation_reduced.csv
+VqGThirtyLimit,1.4,validation_full.csv / validation_reduced.csv
+VqGThirtyMetro,1.4,validation_full.csv / validation_reduced.csv
+VqGThirtyRatio,1.3,validation_full.csv / validation_reduced.csv
+VqGThirtyReq,1.2,validation_full.csv / validation_reduced.csv
+VqNozLimit,1.0,validation_full.csv / validation_reduced.csv
+VqNozMetro,1.1,validation_full.csv / validation_reduced.csv
+VqNozRatio,0.99,validation_full.csv / validation_reduced.csv
+VqNozReq,1.3,validation_full.csv / validation_reduced.csv
+VqTTwentyLimit,1.2,validation_full.csv / validation_reduced.csv
+VqTTwentyMetro,1.0,validation_full.csv / validation_reduced.csv
+VqTTwentyRatio,0.94,validation_full.csv / validation_reduced.csv
+VqTTwentyReq,1.1,validation_full.csv / validation_reduced.csv
+VrAOneLimit,0.029,validation_full.csv / validation_reduced.csv
+VrAOneMetro,0.080,validation_full.csv / validation_reduced.csv
+VrAOneRatio,0.16,validation_full.csv / validation_reduced.csv
+VrAOneReq,0.16,validation_full.csv / validation_reduced.csv
+VrATenLimit,0.030,validation_full.csv / validation_reduced.csv
+VrATenMetro,0.091,validation_full.csv / validation_reduced.csv
+VrATenRatio,0.32,validation_full.csv / validation_reduced.csv
+VrATenReq,0.41,validation_full.csv / validation_reduced.csv
+VrCalLimit,0.030,validation_full.csv / validation_reduced.csv
+VrCalMetro,0.089,validation_full.csv / validation_reduced.csv
+VrCalRatio,0.28,validation_full.csv / validation_reduced.csv
+VrCalReq,0.33,validation_full.csv / validation_reduced.csv
+VrGEightyFiveLimit,0.026,validation_full.csv / validation_reduced.csv
+VrGEightyFiveMetro,0.077,validation_full.csv / validation_reduced.csv
+VrGEightyFiveRatio,0.25,validation_full.csv / validation_reduced.csv
+VrGEightyFiveReq,0.30,validation_full.csv / validation_reduced.csv
+VrGThirtyLimit,0.040,validation_full.csv / validation_reduced.csv
+VrGThirtyMetro,0.11,validation_full.csv / validation_reduced.csv
+VrGThirtyRatio,0.34,validation_full.csv / validation_reduced.csv
+VrGThirtyReq,0.40,validation_full.csv / validation_reduced.csv
+VrNozLimit,0.030,validation_full.csv / validation_reduced.csv
+VrNozMetro,0.089,validation_full.csv / validation_reduced.csv
+VrNozRatio,0.28,validation_full.csv / validation_reduced.csv
+VrNozReq,0.33,validation_full.csv / validation_reduced.csv
+VrTTwentyLimit,0.034,validation_full.csv / validation_reduced.csv
+VrTTwentyMetro,0.099,validation_full.csv / validation_reduced.csv
+VrTTwentyRatio,0.29,validation_full.csv / validation_reduced.csv
+VrTTwentyReq,0.34,validation_full.csv / validation_reduced.csv
+XnavScaleCross,20,competitor_gap.csv

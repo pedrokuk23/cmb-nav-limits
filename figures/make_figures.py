@@ -245,17 +245,19 @@ def fig_budget():
     ax.bar(x, np.array(ev) * 1e3, 0.62, color=cols, yerr=yerr(stats) * 1e3,
            error_kw=dict(lw=0.6, capsize=1.5, ecolor="0.35"))
     ax.plot(x, np.array(sv) * 1e3, "k_", ms=14, mew=1.2, label="Filter 1$\\sigma$")
-    for xi, v in zip(x, ev):
-        ax.text(xi, v * 1e3 * 1.04, f"{v * 1e3:.1f}", ha="center", va="bottom", fontsize=5.8)
+    for xi, v, st, sg in zip(x, ev, stats, sv):
+        y = max(st[2], 0 if np.isnan(sg) else sg) * 1e3
+        ax.text(xi, y + 0.6, f"{v * 1e3:.1f}", ha="center", va="bottom", fontsize=5.8)
     ax.axhline(ref("imu"), color="#2ca02c", lw=0.9, ls=(0, (4, 2)), label=f"IMU ({ref('imu'):.1f} mm/s)")
     ax.axhline(ref("xnav"), color="#000000", lw=0.9, ls=(0, (4, 2)), label=f"XNAV ({ref('xnav'):.1f} mm/s)")
     ax.axvline(1.5, color="0.6", lw=0.6, ls=":")
     ax.text(0.5, 13, "reduced\nmodel", ha="center", fontsize=5.8, color="0.35")
-    ax.text(4.5, 36, "full simulator, photon-limit instrument", ha="center", fontsize=5.8, color="0.35")
+    top = max(st[2] for st in stats) * 1e3
+    ax.text(4.5, top * 1.16, "full simulator, photon-limit instrument", ha="center", fontsize=5.8, color="0.35")
     ax.set_xticks(x)
     ax.set_xticklabels([s_[1] for s_ in steps], fontsize=5.6)
     ax.set_ylabel("Velocity error after 60-d gap [mm/s]")
-    ax.set_ylim(0, 40)
+    ax.set_ylim(0, top * 1.24)
     ax.legend(fontsize=5.6, frameon=False, loc="upper left", bbox_to_anchor=(0.0, 0.92))
     ax.grid(axis="y", color="0.9", lw=0.5)
     fig.tight_layout()
@@ -293,11 +295,12 @@ def fig_consistency():
         ax.text(max(v, 1.0) + 0.05, yi, f"{v:.2f}", va="center", fontsize=5.8)
     ax.axvline(1, color="0.3", lw=0.8, ls=(0, (4, 2)))
     ax.text(1.03, -0.62, "consistent = 1", fontsize=5.8, color="0.3", va="center")
-    ax.text(2.25, 1.3, "filter\noverconfident", fontsize=5.8, color="#d62728", ha="center")
+    xmax = max(2.6, vals.max() + 0.5)
+    ax.text(xmax - 0.5, 1.3, "filter\noverconfident", fontsize=5.8, color="#d62728", ha="center")
     ax.set_yticks(y)
     ax.set_yticklabels([o[1] for o in order], fontsize=6)
     ax.set_ylim(len(order) - 0.5, -1.0)
-    ax.set_xlim(0, 2.6)
+    ax.set_xlim(0, xmax)
     ax.set_xlabel("Mean velocity NEES / 3")
     n_s = len({r["seed"] for r in rows if r["filter"] == "ukf"})
     ax.set_title(f"(b) Consistency per case ({n_s} seeds)", fontsize=8)
