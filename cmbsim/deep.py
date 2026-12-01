@@ -21,6 +21,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+import os
+
 import numpy as np
 
 from . import physics as ph
@@ -50,6 +52,14 @@ CMB_LEVELS = {
     "metrology_sim": (0.30, 0.12, 5.0),  # 60 d gap: 0.090 m/s (full simulator: 0.0895)
     "limit_sim": (0.12, 0.018, 5.0),     # 60 d gap: 0.027 m/s (full simulator: 0.0266)
 }
+
+# Levels refitted by studies/deep_space_calibration_fit.py against the current full-simulator results; they replace
+# the `*_sim` values above when the file exists (v1.1.0: 24 seeds in the full simulator, 100 in the reduced model).
+_CAL = os.path.join(os.path.dirname(__file__), "..", "results", "cmb_levels_calibrated.json")
+if os.path.exists(_CAL):
+    import json as _json
+    with open(_CAL) as _fh:
+        CMB_LEVELS.update({k: tuple(v) for k, v in _json.load(_fh).items()})
 
 
 @dataclass
