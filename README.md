@@ -39,7 +39,7 @@ Python ≥ 3.11 is required (tested with 3.13).
 ```
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-python -m pytest -q tests/          # 51 tests, ~17 min on 2 cores
+python -m pytest -q tests/          # 52 tests, ~20 min on 2 cores
 ```
 
 All input data needed to run the studies is included in `cmbsim/data/` (4.8 MB). The first run computes the
@@ -66,7 +66,7 @@ from their CSV if interrupted; delete the CSV to start over. `--nproc N` sets th
 | Sec. VI-B, VII-D: load requirement at the photon-limit level; relativistic velocity composition | `python studies/robustness_study.py` | `results/robustness_study.{csv,md}` | ~1 h |
 | Sec. V-B, VI-B: spectral response of the ratio receiver (band-averaged slope κ, physical load stability, κ drift at the photon-limit level) | `python studies/chromatic_study.py` | `results/chromatic_study.{csv,md}` | ~20 min |
 | Sec. V-C, VI-C, Table VI: far-sidelobe pickup and spin-synchronous systematics | `python studies/systematics_study.py` | `results/systematics_study.{csv,md}` | ~1.5 h |
-| Sec. VI-A, VI-E, Table IV: degraded IMU and XNAV models, anomaly of unknown epoch | `python studies/competitor_study.py --part gap`, then `--part deep` after the calibration | `results/competitor_{gap,deep}.csv`, `results/competitor_study.md` | ~1 h + ~10 min |
+| Sec. VI-A, VI-E, Table IV: degraded IMU and XNAV models, anomaly of unknown epoch, slow anomaly (ΔV spread over days) | `python studies/competitor_study.py --part gap` and `--part slow`, then `--part deep` after the calibration | `results/competitor_{gap,slow,deep}.csv`, `results/competitor_study.md` | ~1 h + ~30 min + ~15 min |
 | Sec. VI-F, Table VIII: validity of the reduced model (cross-validation, error-model scale, distance) | `python studies/reduced_model_validation_study.py --part full`, then `--part reduced` after the calibration | `results/validation_{full,reduced}.csv`, `results/reduced_model_validation_study.md` | ~1 h + ~15 min |
 | Sec. VII-E: bootstrap intervals (68 % and 95 %) over the seeds for the key comparisons | `python studies/seed_intervals.py` | `results/seed_intervals.{csv,md}` | ~5 min |
 | Every simulated number quoted in the article, as LaTeX macros | `python studies/make_numbers.py` | `results/numbers.{tex,csv}` | seconds |

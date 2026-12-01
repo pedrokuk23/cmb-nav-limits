@@ -152,6 +152,10 @@ class Config:
                                      # that anomalies may occur in anomaly_window_days and spreads their variance there
                                      # as velocity process noise (the IMU still detects and measures the impulse)
     anomaly_window_days: tuple = ()  # window(s) in which an unknown-epoch anomaly may occur [(start, end), ...]
+    anomaly_duration_days: float = 0.0  # > 0: slow anomaly (leak, outgassing): the ΔV is spread uniformly over this
+                                     # duration; the IMU does not detect it (it cannot be told from the accelerometer
+                                     # bias) and the filter has it only as velocity process noise over its duration
+                                     # (known epoch) or over anomaly_window_days (unknown epoch)
     # accelerometer (navigation IMU): measures the ΔV of TCMs, desaturations and anomalies
     imu_on: bool = False
     imu_dv_err_mmps: float = 1.0     # error of the measured ΔV (1σ per axis) [mm/s]
@@ -1001,11 +1005,17 @@ def run(cfg: Config, progress=None) -> Results:
                 des_true.append((td, rng_d.normal(0, cfg.desat_dv_mmps * 1e-6, 3)))
     # anomalies with unknown ΔV (own generator): the truth receives the impulse; the filter only knows the time
     rng_an = np.random.default_rng(cfg.seed + 7717)
-    ano_true = []
+    ano_true, ano_ev = [], []                 # impulses of the truth; epochs of the impulsive anomalies (events)
     for d in cfg.anomaly_days or ():
         ta = round(float(d) * ph.DAY / dtg) * dtg
         if t_start < ta < t_end:
-            ano_true.append((ta, rng_an.normal(0, cfg.anomaly_dv_mps * 1e-3, 3)))
+            dv_a = rng_an.normal(0, cfg.anomaly_dv_mps * 1e-3, 3)
+            if cfg.anomaly_duration_days > 0:  # slow anomaly: equal impulses on the truth grid over its duration
+                n_a = max(1, int(round(cfg.anomaly_duration_days * ph.DAY / dtg)))
+                ano_true += [(ta + k_ * dtg, dv_a / n_a) for k_ in range(n_a) if ta + k_ * dtg < t_end]
+            else:
+                ano_true.append((ta, dv_a))
+                ano_ev.append((ta, dv_a))
     imp_true = des_true + ano_true             # small impulses of the truth (desaturations and anomalies)
     imp_map = {}
     for t_, dv_ in imp_true:
@@ -1400,7 +1410,7 @@ def run(cfg: Config, progress=None) -> Results:
     if cfg.opnav_days > 0:
         t_o0 = max(t_start, cfg.tof_days * ph.DAY - cfg.opnav_days * ph.DAY)
         ev += [(t_, "opn") for t_ in np.arange(t_o0 + 13.0, t_end, cfg.opnav_period_h * 3600.0)]
-    ev += [(ta, "anom") for ta, _ in ano_true]
+    ev += [(ta, "anom") for ta, _ in ano_ev]
     if cfg.sdop_on:
         ev += [(t_, "sdop") for t_ in np.arange(t_start + 29.0, t_end, cfg.sdop_period_h * 3600.0)]
     if cfg.ast_on:
@@ -1620,9 +1630,14 @@ def run(cfg: Config, progress=None) -> Results:
             bk_ = bidx(k_)
             P0[np.ix_(bk_, bk_)] += Pb_att
 
-    anw = [] if (cfg.anomaly_known or cfg.imu_on) else [
-        (float(a_) * ph.DAY, float(b_) * ph.DAY, sum(1 for d_ in (cfg.anomaly_days or ()) if a_ <= d_ < b_))
-        for a_, b_ in (cfg.anomaly_window_days or ())]
+    if cfg.anomaly_duration_days > 0 and cfg.anomaly_known:    # slow anomaly over a known interval
+        anw = [(float(d_) * ph.DAY, (float(d_) + cfg.anomaly_duration_days) * ph.DAY, 1)
+               for d_ in (cfg.anomaly_days or ())]
+    elif cfg.anomaly_known or (cfg.imu_on and cfg.anomaly_duration_days <= 0):
+        anw = []                                                 # impulse at a known epoch, or detected by the IMU
+    else:
+        anw = [(float(a_) * ph.DAY, float(b_) * ph.DAY, sum(1 for d_ in (cfg.anomaly_days or ()) if a_ <= d_ < b_))
+               for a_, b_ in (cfg.anomaly_window_days or ())]
 
     def Qfun(dt):
         Q = np.zeros((nx, nx))
@@ -2346,7 +2361,7 @@ def run(cfg: Config, progress=None) -> Results:
                 n_dsn=n_dsn, n_cmb_lost=n_cmb_lost, tcm=tcm_rec,
                 conj=dict(days=sep_t / ph.DAY, deg=sep_deg, gaps=gaps_d, n_dsn_gap=n_dsn_gap,
                          min_deg=float(sep_deg.min()) if len(sep_deg) else np.nan),
-                anomalies=[(ta / ph.DAY, float(np.linalg.norm(dv) * 1e3)) for ta, dv in ano_true],
+                anomalies=[(ta / ph.DAY, float(np.linalg.norm(dv) * 1e3)) for ta, dv in ano_ev],
                 n_imu=n_imu, n_ast=n_ang["ast"], n_sund=n_ang["sund"],
                 ast=(np.array(ast_rec) if ast_rec else None),
                 sdop=(np.array(sdop_rec) if sdop_rec else None),

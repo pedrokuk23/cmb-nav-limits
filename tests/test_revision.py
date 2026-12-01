@@ -79,3 +79,16 @@ def test_defaults_unchanged():
     c = Config()
     assert c.anomaly_known and c.sidelobe_frac == 0 and c.spinsync_nK == 0 and c.spinsync_drift_nK == 0
     assert c.imu_bias_ug == 0 and c.imu_misalign_mrad == 0 and c.xnav_sigma_scale == 1 and c.xnav_clock_y == 0
+
+
+def test_slow_anomaly_invisible_to_imu():
+    """An anomaly spread over 3 days is not detected by the IMU (dynamics-only error), but XNAV still sees it."""
+    _, ev_i, _ = _gap(imu_on=True)
+    _, ev_is, _ = _gap(imu_on=True, anomaly_duration_days=3.0)
+    _, ev_d, _ = _gap()
+    _, ev_xs, _ = _gap(xnav_on=True, anomaly_duration_days=3.0)
+    assert ev_i < 0.05 < ev_is and abs(ev_is - ev_d) < 0.2 * ev_d and ev_xs < 0.05
+    from cmbsim.deep import DeepConfig, run_deep, deep_metrics
+    base = dict(days=120, dsn_pass_days=7.0, dsn_until_day=30.0, anomaly_days=(60.0,))
+    m = lambda **k: deep_metrics(run_deep(DeepConfig(**base, **k)))["v error total [m/s]"]
+    assert m(imu_on=True) < 0.05 < m(imu_on=True, anomaly_duration_days=3.0)

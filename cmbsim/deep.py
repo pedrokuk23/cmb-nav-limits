@@ -83,6 +83,8 @@ class DeepConfig:
     anomaly_dv_mps: float = 0.3
     anomaly_known: bool = True       # epoch known from telemetry; if False, the variance is spread over the window
     anomaly_window_days: tuple = ()  # window(s) in which an unknown-epoch anomaly may occur [(start, end), ...]
+    anomaly_duration_days: float = 0.0  # > 0: slow anomaly spread uniformly over this duration; the IMU does not
+                                     # detect it and the filter has it only as process noise (as in the simulator)
     imu_on: bool = False
     imu_dv_err_mmps: float = 1.0
     imu_scale_pct: float = 0.2
@@ -200,9 +202,13 @@ def run_deep(cfg: DeepConfig, x0=None) -> DeepResults:
     if est_clk:
         P[IC, IC] = 1e-6
         P[IC + 1, IC + 1] = max(ph.C_KMS * cfg.xnav_clock_y, 1e-12) ** 2
-    anw = [] if (cfg.anomaly_known or cfg.imu_on) else [
-        (float(a) * DAY, float(b) * DAY, sum(1 for d in (cfg.anomaly_days or ()) if a <= d < b))
-        for a, b in (cfg.anomaly_window_days or ())]
+    if cfg.anomaly_duration_days > 0 and cfg.anomaly_known:
+        anw = [(float(d) * DAY, (float(d) + cfg.anomaly_duration_days) * DAY, 1) for d in (cfg.anomaly_days or ())]
+    elif cfg.anomaly_known or (cfg.imu_on and cfg.anomaly_duration_days <= 0):
+        anw = []
+    else:
+        anw = [(float(a) * DAY, float(b) * DAY, sum(1 for d in (cfg.anomaly_days or ()) if a <= d < b))
+               for a, b in (cfg.anomaly_window_days or ())]
     q_fast = 2 * s_fa**2 * t_fa                               # equivalent white-noise density
 
     # ΔV events
@@ -213,7 +219,14 @@ def run_deep(cfg: DeepConfig, x0=None) -> DeepResults:
             imp[k] = ("att", rng.normal(0, cfg.att_dv_mmps * 1e-6, 3))
     for d in cfg.anomaly_days or ():
         k = int(round(float(d) * DAY / dt))
-        imp[k] = ("anom", rng.normal(0, cfg.anomaly_dv_mps * 1e-3, 3))
+        dv_a = rng.normal(0, cfg.anomaly_dv_mps * 1e-3, 3)
+        if cfg.anomaly_duration_days > 0:                    # slow anomaly: equal impulses at every step
+            n_a = max(1, int(round(cfg.anomaly_duration_days * DAY / dt)))
+            for j in range(n_a):
+                kind_, dv_ = imp.get(k + j, ("slow", np.zeros(3)))
+                imp[k + j] = (kind_, dv_ + dv_a / n_a)       # an attitude pulse at the same step keeps its kind
+        else:
+            imp[k] = ("anom", dv_a)
 
     # measurement schedule per step
     def dsn_on(d):
@@ -291,7 +304,9 @@ def run_deep(cfg: DeepConfig, x0=None) -> DeepResults:
                 Q[3:6, 3:6] += I3 * qa * dt
         P = F @ P @ F.T + Q
         # --- impulses (truth) and what the filter knows
-        if k in imp:
+        if k in imp and imp[k][0] == "slow":                 # slow anomaly: truth only, invisible to the IMU
+            x_t[3:6] += imp[k][1]
+        elif k in imp:
             kind, dv = imp[k]
             x_t[3:6] += dv
             sig_ev = cfg.att_dv_mmps * 1e-6 if kind == "att" else cfg.anomaly_dv_mps * 1e-3

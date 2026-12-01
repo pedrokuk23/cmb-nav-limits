@@ -85,6 +85,10 @@ CdClkTwelveSkyCm,0.36,competitor_deep.csv
 CdClkTwelveSkyMm,3.6,competitor_deep.csv
 CdDynSkyCm,40,competitor_deep.csv
 CdDynSkyMm,400,competitor_deep.csv
+CdDynSlowTenSkyCm,40,competitor_deep.csv
+CdDynSlowTenSkyMm,400,competitor_deep.csv
+CdDynSlowThreeSkyCm,40,competitor_deep.csv
+CdDynSlowThreeSkyMm,400,competitor_deep.csv
 CdDynUnkSkyCm,40,competitor_deep.csv
 CdDynUnkSkyMm,400,competitor_deep.csv
 CdImuBOneSkyCm,4.2,competitor_deep.csv
@@ -97,10 +101,18 @@ CdImuBThreeSkyCm,4.4,competitor_deep.csv
 CdImuBThreeSkyMm,44,competitor_deep.csv
 CdImuSkyCm,4.2,competitor_deep.csv
 CdImuSkyMm,42,competitor_deep.csv
+CdImuSlowTenSkyCm,40,competitor_deep.csv
+CdImuSlowTenSkyMm,400,competitor_deep.csv
+CdImuSlowThreeSkyCm,40,competitor_deep.csv
+CdImuSlowThreeSkyMm,400,competitor_deep.csv
 CdImuUnkSkyCm,4.2,competitor_deep.csv
 CdImuUnkSkyMm,42,competitor_deep.csv
 CdLimitSkyCm,1.6,competitor_deep.csv
 CdLimitSkyMm,16,competitor_deep.csv
+CdLimitSlowTenSkyCm,1.6,competitor_deep.csv
+CdLimitSlowTenSkyMm,16,competitor_deep.csv
+CdLimitSlowThreeSkyCm,1.6,competitor_deep.csv
+CdLimitSlowThreeSkyMm,16,competitor_deep.csv
 CdLimitUnkSkyCm,4.5,competitor_deep.csv
 CdLimitUnkSkyMm,45,competitor_deep.csv
 CdXnavSTenSkyCm,1.0,competitor_deep.csv
@@ -111,6 +123,10 @@ CdXnavSThreeSkyCm,0.57,competitor_deep.csv
 CdXnavSThreeSkyMm,5.7,competitor_deep.csv
 CdXnavSkyCm,0.35,competitor_deep.csv
 CdXnavSkyMm,3.5,competitor_deep.csv
+CdXnavSlowTenSkyCm,0.35,competitor_deep.csv
+CdXnavSlowTenSkyMm,3.5,competitor_deep.csv
+CdXnavSlowThreeSkyCm,0.35,competitor_deep.csv
+CdXnavSlowThreeSkyMm,3.5,competitor_deep.csv
 CdXnavUnkSkyCm,2.2,competitor_deep.csv
 CdXnavUnkSkyMm,22,competitor_deep.csv
 CgClkElevenEstMm,3.0,competitor_gap.csv
@@ -160,6 +176,27 @@ CmbWithinWorstAxis,93,consistency_study.csv
 CompGalilean,0.0297,robustness_study.csv composition
 CompRelTruthGalFilter,0.0293,robustness_study.csv composition
 CompRelativistic,0.0297,robustness_study.csv composition
+CsDynSlowThree,0.48,competitor_slow.csv
+CsDynSlowThreeCm,48,competitor_slow.csv
+CsDynSlowThreeMm,480,competitor_slow.csv
+CsImuSlowTen,0.48,competitor_slow.csv
+CsImuSlowTenCm,48,competitor_slow.csv
+CsImuSlowTenMm,480,competitor_slow.csv
+CsImuSlowThree,0.48,competitor_slow.csv
+CsImuSlowThreeCm,48,competitor_slow.csv
+CsImuSlowThreeMm,480,competitor_slow.csv
+CsLimitSlowTen,0.031,competitor_slow.csv
+CsLimitSlowTenCm,3.1,competitor_slow.csv
+CsLimitSlowTenMm,31,competitor_slow.csv
+CsLimitSlowThree,0.028,competitor_slow.csv
+CsLimitSlowThreeCm,2.8,competitor_slow.csv
+CsLimitSlowThreeMm,28,competitor_slow.csv
+CsMetroSlowThree,0.084,competitor_slow.csv
+CsMetroSlowThreeCm,8.4,competitor_slow.csv
+CsMetroSlowThreeMm,84,competitor_slow.csv
+CsXnavSlowThree,0.0032,competitor_slow.csv
+CsXnavSlowThreeCm,0.32,competitor_slow.csv
+CsXnavSlowThreeMm,3.2,competitor_slow.csv
 DeepDsnAnaMm,4.5,deep_space_calibrated_study.csv
 DeepDsnGain,2.6,deep_space_calibrated_study.csv
 DeepDsnLimitCm,1.6,deep_space_calibrated_study.csv
