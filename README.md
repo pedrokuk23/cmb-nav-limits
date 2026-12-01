@@ -39,7 +39,7 @@ Python ≥ 3.11 is required (tested with 3.13).
 ```
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-python -m pytest -q tests/          # 44 tests, ~15 min on 2 cores
+python -m pytest -q tests/          # 51 tests, ~17 min on 2 cores
 ```
 
 All input data needed to run the studies is included in `cmbsim/data/` (4.8 MB). The first run computes the
@@ -56,17 +56,25 @@ from their CSV if interrupted; delete the CSV to start over. `--nproc N` sets th
 | Fig. 2: simulator diagram | `pdflatex -output-directory figures figures/fig_simulator.tex` | `figures/fig_simulator.pdf` | seconds |
 | Sec. VI-A: tracking gaps of 15–85 d, detector families, NET sweep | `python studies/gap_study.py` | `results/gap_study.{csv,md}` | ~2.2 h |
 | Sec. VI-A: 1/f, chopper and spin rate; alignment and gain requirements | `python studies/one_over_f_study.py` | `results/one_over_f_study.{csv,md}` | ~35 min |
-| Sec. VI-A–C and VI-E, Tables IV–VI (gap column): ratio receiver, load and alignment requirements, zodiacal modeling, CMB levels, lost-state recovery | `python studies/ratio_study.py` | `results/ratio_study.{csv,md}` | ~45 min |
-| Sec. VI-D, Table VI (100 AU columns), reduced-model calibration | `python studies/deep_space_study.py` then `python studies/deep_space_calibrated_study.py` | `results/deep_space_study.{csv,md}`, `results/deep_space_calibrated_study.{csv,md}` | ~15 min each |
+| Sec. VI-A, VI-B, VI-D, VI-G; Tables V, VII, IX (gap column): ratio receiver, load and alignment requirements, zodiacal modeling, CMB levels, lost-state recovery | `python studies/ratio_study.py` | `results/ratio_study.{csv,md}` | ~2.7 h |
+| Sec. V-E, Fig. 3: filter consistency (NEES; UKF vs EKF vs particle filter) | `python studies/consistency_study.py` | `results/consistency_study.{csv,md}`, `results/consistency_series.npz` | ~1 h |
+| Sec. V-D: calibration of the reduced-model CMB levels (one scale factor per level; writes `results/cmb_levels_calibrated.json`, which `cmbsim/deep.py` loads) | `python studies/deep_space_calibration_fit.py` | `results/deep_space_calibration_fit.{csv,md}` | ~9 min |
+| Sec. VI-E, Table IX (100 AU columns) | `python studies/deep_space_study.py` then `python studies/deep_space_calibrated_study.py` | `results/deep_space_study.{csv,md}`, `results/deep_space_calibrated_study.{csv,md}` | ~30 min each |
 | Fig. 4: velocity error during the 60-day gap | `python studies/gap_timeseries.py` | `results/gap_timeseries.npz` | ~3 min |
 | Fig. 5: requirement curves (from `results/ratio_study.csv`) | `python figures/make_figures.py` | `figures/fig_requirements.pdf` | seconds |
-| Sec. V-C: calibration of the reduced-model CMB levels (one scale factor per level; run after `consistency_study.py`) | `python studies/deep_space_calibration_fit.py` | `results/deep_space_calibration_fit.{csv,md}` | ~4 min |
-| Sec. VI-E, Fig. 7: decomposition of the photon-floor penalty | `python studies/floor_budget_study.py` | `results/floor_budget_study.{csv,md}` | ~20 min |
-| Sec. V-D, Fig. 3: filter consistency (NEES; UKF vs EKF vs particle filter) | `python studies/consistency_study.py` | `results/consistency_study.{csv,md}`, `results/consistency_series.npz` | ~30 min |
-| Sec. VI-B, VI-E: load requirement at the photon-limit level; relativistic velocity composition | `python studies/robustness_study.py` | `results/robustness_study.{csv,md}` | ~1.5 h |
+| Sec. VI-G, Fig. 7: decomposition of the photon-floor penalty | `python studies/floor_budget_study.py` | `results/floor_budget_study.{csv,md}` | ~40 min |
+| Sec. VI-B, VII-D: load requirement at the photon-limit level; relativistic velocity composition | `python studies/robustness_study.py` | `results/robustness_study.{csv,md}` | ~1 h |
 | Sec. V-B, VI-B: spectral response of the ratio receiver (band-averaged slope κ, physical load stability, κ drift at the photon-limit level) | `python studies/chromatic_study.py` | `results/chromatic_study.{csv,md}` | ~20 min |
-| Sec. VII-D: bootstrap intervals over the seeds for the key comparisons | `python studies/seed_intervals.py` | `results/seed_intervals.{csv,md}` | ~2 min |
+| Sec. V-C, VI-C, Table VI: far-sidelobe pickup and spin-synchronous systematics | `python studies/systematics_study.py` | `results/systematics_study.{csv,md}` | ~1.5 h |
+| Sec. VI-A, VI-E, Table IV: degraded IMU and XNAV models, anomaly of unknown epoch | `python studies/competitor_study.py --part gap`, then `--part deep` after the calibration | `results/competitor_{gap,deep}.csv`, `results/competitor_study.md` | ~1 h + ~10 min |
+| Sec. VI-F, Table VIII: validity of the reduced model (cross-validation, error-model scale, distance) | `python studies/reduced_model_validation_study.py --part full`, then `--part reduced` after the calibration | `results/validation_{full,reduced}.csv`, `results/reduced_model_validation_study.md` | ~1 h + ~15 min |
+| Sec. VII-E: bootstrap intervals (68 % and 95 %) over the seeds for the key comparisons | `python studies/seed_intervals.py` | `results/seed_intervals.{csv,md}` | ~5 min |
+| Every simulated number quoted in the article, as LaTeX macros | `python studies/make_numbers.py` | `results/numbers.{tex,csv}` | seconds |
 | Figs. 3–7 | `python figures/make_figures.py` | `figures/fig_consistency.pdf`, `fig_timeseries.pdf`, `fig_requirements.pdf`, `fig_ladder.pdf`, `fig_budget.pdf` | seconds |
+
+Seeds: 24 in the full-simulator studies (12 in `systematics_study` and the full part of the validation, 6 in
+`gap_study` and `one_over_f_study`), 100 in the reduced model. The studies of the article revision (v1.1.0) were run
+with `run_local.sh` and `run_local_phase2.sh` on an 18-core machine in about 1 h in total.
 
 **Safeguards.** If a requested component cannot run (for example, `healpy` or `zodipy` is missing, or a data file
 is absent), the simulator stops with an error instead of silently using a reduced model; `allow_fallback=True` turns
