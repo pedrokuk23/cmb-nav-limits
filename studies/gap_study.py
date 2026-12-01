@@ -38,7 +38,7 @@ MD = os.path.join(OUT, "gap_study.md")
 
 GAP_START = 160.0
 GAPS = (15.0, 30.0, 60.0, 85.0)
-SEEDS = (1, 2)
+SEEDS = tuple(range(1, 7))
 ANOM_DV = 0.3
 
 # common baseline: 2026 trajectory, TCMs outside the gap, weekly DSN with ΔDOR, dynamics with 5 % SRP error,

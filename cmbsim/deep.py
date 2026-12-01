@@ -71,9 +71,14 @@ class DeepConfig:
     att_dv_mmps: float = 1.0         # residual ΔV of each one (1σ per axis)
     anomaly_days: tuple = ()
     anomaly_dv_mps: float = 0.3
+    anomaly_known: bool = True       # epoch known from telemetry; if False, the variance is spread over the window
+    anomaly_window_days: tuple = ()  # window(s) in which an unknown-epoch anomaly may occur [(start, end), ...]
     imu_on: bool = False
     imu_dv_err_mmps: float = 1.0
     imu_scale_pct: float = 0.2
+    imu_bias_ug: float = 0.0         # residual accelerometer bias during each ΔV measurement (1σ per axis) [µg]
+    imu_window_s: float = 300.0      # integration window of an anomaly measurement [s]
+    imu_window_att_s: float = 10.0   # integration window of an attitude-maneuver pulse [s]
     # initial knowledge (DSN calibration before the start)
     p0_km: float = 10.0
     v0_mmps: float = 1.0
@@ -96,6 +101,10 @@ class DeepConfig:
     xnav_on: bool = False
     xnav_area_cm2: float = 129.0
     xnav_int_h: float = 24.0
+    xnav_sigma_scale: float = 1.0    # multiplies the σ of every XNAV measurement
+    xnav_clock_y: float = 0.0        # on-board clock fractional frequency offset (1σ, constant); the offset is
+                                     # re-synchronized at each DSN pass
+    xnav_clock_estimate: bool = False  # the filter estimates the clock offset and frequency (2 states)
     seed: int = 1
 
     def cmb_params(self):
@@ -161,10 +170,15 @@ def run_deep(cfg: DeepConfig, x0=None) -> DeepResults:
     a_fa = rng.normal(0, s_fa, 3)
     b_c = rng.normal(0, sig_b_k, 3)
 
-    # filter state: r, v, a_slow (3), CMB bias (3, only if enabled)
+    # filter state: r, v, a_slow (3), CMB bias (3, only if enabled), clock offset and frequency (2, if estimated)
     nb = 3 if cfg.cmb_on else 0
-    nx = 9 + nb
+    est_clk = bool(cfg.xnav_on and cfg.xnav_clock_estimate)
+    nx = 9 + nb + (2 if est_clk else 0)
     IA, IB = slice(6, 9), slice(9, 9 + nb)
+    IC = 9 + nb                                               # clock offset [km]; IC + 1: frequency [km/s]
+    rng_clk = np.random.default_rng(cfg.seed + 211)
+    clk_y0 = float(rng_clk.normal(0, cfg.xnav_clock_y)) if cfg.xnav_on and cfg.xnav_clock_y > 0 else 0.0
+    t_sync = 0.0
     x_e = np.zeros(nx)
     x_e[:6] = x_t + np.concatenate([rng.normal(0, cfg.p0_km, 3), rng.normal(0, cfg.v0_mmps * 1e-6, 3)])
     P = np.zeros((nx, nx))
@@ -173,6 +187,12 @@ def run_deep(cfg: DeepConfig, x0=None) -> DeepResults:
     P[IA, IA] = np.eye(3) * s_sl**2
     if nb:
         P[IB, IB] = np.eye(3) * max(sig_b_k, 1e-12) ** 2
+    if est_clk:
+        P[IC, IC] = 1e-6
+        P[IC + 1, IC + 1] = max(ph.C_KMS * cfg.xnav_clock_y, 1e-12) ** 2
+    anw = [] if (cfg.anomaly_known or cfg.imu_on) else [
+        (float(a) * DAY, float(b) * DAY, sum(1 for d in (cfg.anomaly_days or ()) if a <= d < b))
+        for a, b in (cfg.anomaly_window_days or ())]
     q_fast = 2 * s_fa**2 * t_fa                               # equivalent white-noise density
 
     # ΔV events
@@ -236,11 +256,15 @@ def run_deep(cfg: DeepConfig, x0=None) -> DeepResults:
         A[IA, IA] = -I3 / t_sl
         if nb:
             A[IB, IB] = -I3 / tau_b_s
+        if est_clk:
+            A[IC, IC + 1] = 1.0
         F = np.eye(nx) + A * dt + A @ A * dt**2 / 2
         x_e[:6] = _rk4(x_e[:6], x_e[IA], dt)
         x_e[IA] *= ph_s
         if nb:
             x_e[IB] *= np.exp(-dt / tau_b_s)
+        if est_clk:
+            x_e[IC] += x_e[IC + 1] * dt
         Q = np.zeros((nx, nx))
         Q[:3, :3] = I3 * q_fast * dt**3 / 3
         Q[:3, 3:6] = Q[3:6, :3] = I3 * q_fast * dt**2 / 2
@@ -248,6 +272,13 @@ def run_deep(cfg: DeepConfig, x0=None) -> DeepResults:
         Q[IA, IA] = I3 * s_sl**2 * (1 - ph_s**2)
         if nb:
             Q[IB, IB] = I3 * max(sig_b_k, 1e-12) ** 2 * (1 - np.exp(-2 * dt / tau_b_s))
+        for a_, b_, n_ in anw:                               # anomaly of unknown epoch: variance spread over its window
+            if a_ <= (k - 0.5) * dt < b_ and n_ > 0:
+                qa = n_ * (cfg.anomaly_dv_mps * 1e-3) ** 2 / (b_ - a_)
+                Q[:3, :3] += I3 * qa * dt**3 / 3
+                Q[:3, 3:6] += I3 * qa * dt**2 / 2
+                Q[3:6, :3] += I3 * qa * dt**2 / 2
+                Q[3:6, 3:6] += I3 * qa * dt
         P = F @ P @ F.T + Q
         # --- impulses (truth) and what the filter knows
         if k in imp:
@@ -256,15 +287,25 @@ def run_deep(cfg: DeepConfig, x0=None) -> DeepResults:
             sig_ev = cfg.att_dv_mmps * 1e-6 if kind == "att" else cfg.anomaly_dv_mps * 1e-3
             if cfg.imu_on:
                 s_ = float(np.hypot(cfg.imu_dv_err_mmps * 1e-6, cfg.imu_scale_pct / 100 * np.linalg.norm(dv)))
-                x_e[3:6] += dv + rng_meas.normal(0, s_, 3)
+                e_ = rng_meas.normal(0, s_, 3)
+                if cfg.imu_bias_ug > 0:                        # residual bias integrated over the window
+                    s_b = cfg.imu_bias_ug * 9.80665e-9 * (cfg.imu_window_att_s if kind == "att" else cfg.imu_window_s)
+                    e_ = e_ + rng_clk.normal(0, s_b, 3)
+                    s_ = float(np.hypot(s_, s_b))
+                x_e[3:6] += dv + e_
                 P[3:6, 3:6] += I3 * s_**2
                 n_imu += 1
-            else:
+            elif kind == "att" or cfg.anomaly_known:
                 P[3:6, 3:6] += I3 * sig_ev**2
         t = k * dt
         d = t / DAY
         # --- DSN: range and Doppler (1 pair per hour of pass), ΔDOR in the middle of the pass
         if dsn_on(d):
+            t_sync = t                                       # the pass re-synchronizes the on-board clock offset
+            if est_clk:
+                x_e[IC] = 0.0
+                P[IC, :] = 0.0; P[:, IC] = 0.0
+                P[IC, IC] = 1e-6
             rE, vE = earth_state(t, cfg.earth_phase_deg)
             for xx, use in ((x_t, True), (x_e, False)):
                 dd = xx[:3] - rE
@@ -306,10 +347,14 @@ def run_deep(cfg: DeepConfig, x0=None) -> DeepResults:
         # --- XNAV: one pulsar per day, in rotation
         if cfg.xnav_on and k % k_xn == 0:
             j = n_xn % len(xn_dirs)
-            n_p, s_x = xn_dirs[j], float(xn_sig[j])
-            z = np.array([n_p @ x_t[:3] + rng_meas.normal(0, s_x)])
+            n_p, s_x = xn_dirs[j], float(xn_sig[j]) * cfg.xnav_sigma_scale
+            z = np.array([n_p @ x_t[:3] + rng_meas.normal(0, s_x) + ph.C_KMS * clk_y0 * (t - t_sync)])
             H = np.zeros((1, nx)); H[0, :3] = n_p
-            update(z, np.array([n_p @ x_e[:3]]), H, np.eye(1) * s_x**2)
+            h_x = n_p @ x_e[:3]
+            if est_clk:
+                H[0, IC] = 1.0
+                h_x = h_x + x_e[IC]
+            update(z, np.array([h_x]), H, np.eye(1) * s_x**2)
             n_xn += 1
         if k % int(round(24.0 / cfg.dt_h)) == 0 or k == n_steps:
             record(k)

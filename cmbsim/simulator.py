@@ -148,10 +148,20 @@ class Config:
     # anomaly: unknown impulse (safe mode, stuck thruster); time known from telemetry
     anomaly_days: tuple = ()         # anomaly days
     anomaly_dv_mps: float = 0.3      # ΔV of each anomaly (1σ per axis) [m/s]
+    anomaly_known: bool = True       # the filter knows the epoch of each anomaly (telemetry); if False, it only knows
+                                     # that anomalies may occur in anomaly_window_days and spreads their variance there
+                                     # as velocity process noise (the IMU still detects and measures the impulse)
+    anomaly_window_days: tuple = ()  # window(s) in which an unknown-epoch anomaly may occur [(start, end), ...]
     # accelerometer (navigation IMU): measures the ΔV of TCMs, desaturations and anomalies
     imu_on: bool = False
     imu_dv_err_mmps: float = 1.0     # error of the measured ΔV (1σ per axis) [mm/s]
     imu_scale_pct: float = 0.2       # scale factor error (1σ, % of |ΔV|)
+    imu_bias_ug: float = 0.0         # residual accelerometer bias during each ΔV measurement (1σ per axis, drawn anew at
+                                     # each event, after the in-flight zero-g calibration) [µg]
+    imu_window_s: float = 300.0      # integration window of each TCM or anomaly ΔV measurement (the bias integrates
+                                     # over it) [s]
+    imu_window_des_s: float = 10.0   # integration window of each desaturation pulse [s]
+    imu_misalign_mrad: float = 0.0   # misalignment of the accelerometer triad to the body frame (1σ per axis) [mrad]
     # solar Doppler: heliocentric radial velocity from the Fraunhofer lines
     sdop_on: bool = False
     sdop_sigma_mps: float = 2.0      # noise of each measurement (1σ) [m/s]
@@ -170,6 +180,10 @@ class Config:
     xnav_model: str = "fixed"         # 'fixed' (xnav_sigma_km) | 'ely' (σ = S/√(A·h), Table 2 of Ely 2022, "best 4")
     xnav_area_cm2: float = 129.0     # effective detector area in the 'ely' model [cm²]
     xnav_int_h: float = 24.0         # integration time of each measurement in the 'ely' model [h]
+    xnav_sigma_scale: float = 1.0    # multiplies the σ of every XNAV measurement (fewer photons, timing-model noise)
+    xnav_clock_bias_us: float = 0.0  # on-board clock time offset at the start (1σ) [µs]; 0 = perfect clock
+    xnav_clock_y: float = 0.0        # on-board clock fractional frequency offset (1σ, constant) [-]; e.g. 1e-11 (CSAC)
+    xnav_clock_estimate: bool = False  # the filter estimates the clock offset and frequency (2 states)
     # apparent diameter of the Sun: heliocentric distance (weak anchor)
     sund_on: bool = False
     sund_sigma_km: float = 1e4       # error of |r| (1σ) [km]
@@ -183,6 +197,22 @@ class Config:
     load_drift_nK: float = 0.0       # reference load drift (1σ, per sensor) [nK]; 0 = none
     load_tau_h: float = 24.0         # correlation time of the load drift [h]
     load_estimate: bool = True       # the filter estimates the load offset (4 Gauss-Markov states)
+    # far-sidelobe pickup of the dipole: each beam has a fraction sidelobe_frac of its response in a far sidelobe at
+    # sidelobe_angle_deg from the main beam, fixed in the body frame (it rotates with the spin); the measured signal is
+    # (1 − f)·T(main) + f·T(sidelobe), so the pickup adds f·[T(sidelobe) − T(main)], dominated by the dipole
+    sidelobe_frac: float = 0.0       # fraction of the beam response in the far sidelobe (truth)
+    sidelobe_angle_deg: float = 60.0  # angle between the sidelobe and the main beam
+    sidelobe_az_deg: float = 90.0    # azimuth of the sidelobe about the main beam (0 = toward the spin axis)
+    sidelobe_handling: str = "none"  # 'none' (the filter ignores it) | 'model' (on-board beam model with error
+                                     # sidelobe_err_pct) | 'estimate' (beam model as prior; the amplitude is one state)
+    sidelobe_err_pct: float = 10.0   # error of the on-board sidelobe amplitude (1σ) [%]
+    # spin-synchronous systematic (thermal or stray-light signal locked to the spin phase): added to the first
+    # harmonics a1, b1 of each ring sensor; a constant part per sensor and scan orientation plus a Gauss-Markov drift
+    spinsync_nK: float = 0.0         # constant part (1σ per harmonic, per sensor and orientation) [nK]
+    spinsync_drift_nK: float = 0.0   # Gauss-Markov drift (1σ per harmonic and sensor) [nK]
+    spinsync_tau_h: float = 24.0     # correlation time of the drift [h]
+    spinsync_estimate: bool = False  # the filter estimates the constant part (per sensor, harmonic and orientation) and
+                                     # the drift (per sensor and harmonic) with the true statistics
     departure_model: str = "hyperbola"  # 'hyperbola' (perigee at dep_alt_km, Earth and Moon) or 'center' (Earth center)
     dep_alt_km: float = 300.0        # perigee altitude of the departure hyperbola
     retarget: bool = True            # arrival targeting: true periapsis at Mars with the full dynamics
@@ -659,6 +689,24 @@ class Stare:
     def channel_sun_angles(self, sun):
         return np.degrees(np.arccos(np.clip(self.n @ sun, -1, 1)))
 
+    def sidelobe_dirs(self, ang, az):
+        """Far-sidelobe direction of each sensor: at angle ang from its beam, azimuth az in a body-fixed basis."""
+        out = []
+        for n_ in self.n:
+            e1, e2 = ph.perpendicular_basis(n_)
+            out.append(np.cos(ang) * n_ + np.sin(ang) * (np.cos(az) * e1 + np.sin(az) * e2))
+        return np.array(out)
+
+    def sidelobe_delta(self, v, T0, ang, az, truth=False):
+        """T(sidelobe) − T(main beam) per channel, (S, 4): multiplied by the sidelobe fraction it is the pickup."""
+        key = (float(ang), float(az))
+        if getattr(self, "_sl_key", None) != key:
+            self._sl_key, self._sl_n = key, self.sidelobe_dirs(ang, az)
+        f = self.lin_true if truth else self.lin_filt
+        Ts = T0[:, None] * ph.dipole_factor(v[:, None, :], self._sl_n[None])
+        Ts = f(Ts) if f is not None else Ts
+        return Ts - self.model(v, T0, truth)
+
 
 class Spin:
     """Axial spin about the anti-Sun axis. Sensor 1 lies on the axis (constant signal); the
@@ -715,6 +763,31 @@ class Spin:
 
     def sky_dirs(self):
         return np.vstack([self.axis[None], self.ring])
+
+    def sidelobe_delta(self, v, T0, ang, az, truth=False):
+        """T(sidelobe) − T(main beam) per channel, (S, 10). The sidelobe of each ring sensor is at angle ang from its
+        beam (azimuth az, 0 = toward the spin axis) and rotates with it; that of the axis sensor traces a ring at ang
+        from the axis, whose mean enters its DC channel."""
+        key = (float(ang), float(az))
+        if getattr(self, "_sl_key", None) != key:
+            e1, e2 = ph.perpendicular_basis(self.axis)
+            th = np.arccos(-1 / 3)
+            u_ax = -self.axis[None] * np.sin(th) + np.cos(th) * (np.cos(self.psi)[:, None] * e1
+                                                                 + np.sin(self.psi)[:, None] * e2)
+            u_ph = -np.sin(self.psi)[:, None] * e1 + np.cos(self.psi)[:, None] * e2
+            # local basis at each ring beam: u_ax points away from the spin axis (along +θ), u_ph along the scan
+            ring_sl = np.cos(ang) * self.ring + np.sin(ang) * (np.cos(az) * (-u_ax) + np.sin(az) * u_ph)
+            ax_sl = np.cos(ang) * self.axis[None] + np.sin(ang) * (np.cos(self.psi)[:, None] * e1
+                                                                   + np.sin(self.psi)[:, None] * e2)
+            self._sl_key, self._sl = key, (ring_sl, ax_sl)
+        ring_sl, ax_sl = self._sl
+        Dm = self._lin(T0[:, None] * ph.dipole_factor(v[:, None, :], self.ring[None]), truth)
+        Ds = self._lin(T0[:, None] * ph.dipole_factor(v[:, None, :], ring_sl[None]), truth)
+        dD = Ds - Dm
+        h = np.stack([dD.mean(1), 2 * (dD * np.cos(self.psi)).mean(1), 2 * (dD * np.sin(self.psi)).mean(1)], 1)
+        ax = (self._lin(T0[:, None] * ph.dipole_factor(v[:, None, :], ax_sl[None]), truth).mean(1)
+              - self._lin(T0 * ph.dipole_factor(v, self.axis), truth))
+        return np.hstack([ax[:, None], h, h, h])
 
     def channel_sun_angles(self, sun):
         ax = np.degrees(np.arccos(np.clip(self.axis @ sun, -1, 1)))
@@ -939,10 +1012,22 @@ def run(cfg: Config, progress=None) -> Results:
         imp_map[t_] = imp_map.get(t_, np.zeros(3)) + dv_
     rng_imu = np.random.default_rng(cfg.seed + 7723)
 
-    def imu_meas(dv):
-        """ΔV measured by the IMU: true + error (floor + scale factor); also returns the σ per axis [km/s]."""
+    rng_imu2 = np.random.default_rng(cfg.seed + 7729)       # bias and misalignment (do not change the other draws)
+    imu_mis = rng_imu2.normal(0, cfg.imu_misalign_mrad * 1e-3, 3) if cfg.imu_misalign_mrad > 0 else np.zeros(3)
+    def imu_meas(dv, window_s=None):
+        """ΔV measured by the IMU: true + error (floor + scale factor, and the optional residual bias integrated over
+        the measurement window and triad misalignment); also returns the σ per axis [km/s]."""
         s_ = float(np.hypot(cfg.imu_dv_err_mmps * 1e-6, cfg.imu_scale_pct / 100 * np.linalg.norm(dv)))
-        return dv + rng_imu.normal(0, s_, 3), s_
+        e_ = rng_imu.normal(0, s_, 3)
+        s2 = s_**2
+        s_ib = cfg.imu_bias_ug * 9.80665e-9 * (cfg.imu_window_s if window_s is None else window_s)   # km/s
+        if s_ib > 0:
+            e_ = e_ + rng_imu2.normal(0, s_ib, 3)
+            s2 += s_ib**2
+        if cfg.imu_misalign_mrad > 0:
+            e_ = e_ + np.cross(imu_mis, dv)
+            s2 += 2 / 3 * (cfg.imu_misalign_mrad * 1e-3 * np.linalg.norm(dv)) ** 2
+        return dv + e_, float(np.sqrt(s2))
     acc_seg = acc_true = None
     sig_at = cfg.sigma_acel if cfg.sigma_acel_true is None else cfg.sigma_acel_true
     if cfg.dyn_mismatch and sig_at > 0:
@@ -1056,6 +1141,18 @@ def run(cfg: Config, progress=None) -> Results:
     sig_ld = cfg.load_drift_nK * 1e-9
     tau_ld = max(cfg.load_tau_h, 1e-3) * 3600.0
     rng_ld = np.random.default_rng(cfg.seed + 9091)
+    # far-sidelobe pickup of the dipole and spin-synchronous systematic (own generators)
+    sl_on = bool(cfg.cmb_on and cfg.sidelobe_frac > 0)
+    sl_ang, sl_az = np.deg2rad(cfg.sidelobe_angle_deg), np.deg2rad(cfg.sidelobe_az_deg)
+    rng_sl = np.random.default_rng(cfg.seed + 5011)
+    sl_model = float(cfg.sidelobe_frac * (1 + rng_sl.normal(0, cfg.sidelobe_err_pct / 100))) if sl_on else 0.0
+    if cfg.sidelobe_handling not in ("none", "model", "estimate"):
+        raise ValueError("sidelobe_handling must be 'none', 'model' or 'estimate'")
+    ss_on = bool(cfg.cmb_on and cfg.spin and (cfg.spinsync_nK > 0 or cfg.spinsync_drift_nK > 0))
+    rng_ss = np.random.default_rng(cfg.seed + 5023)
+    ss_const = {}
+    sig_ssd = cfg.spinsync_drift_nK * 1e-9
+    tau_ss = max(cfg.spinsync_tau_h, 1e-3) * 3600.0
     sky_sky = cfg.receiver == "sky-sky"
     # intrinsic dipole: fixed sky pattern, indistinguishable from a solar velocity error (Quartin & Ferreira 2020)
     rng_i = np.random.default_rng(cfg.seed + 4441)
@@ -1363,6 +1460,22 @@ def run(cfg: Config, progress=None) -> Results:
     if est_sdop:
         ISD = nx
         nx += 1
+    # far-sidelobe amplitude (1 state, in ppm of the beam response) and XNAV clock offset and frequency (2 states,
+    # in km and km/s of range)
+    est_sl = bool(sl_on and cfg.sidelobe_handling == "estimate")
+    if est_sl:
+        ISL = nx
+        nx += 1
+    est_ss = bool(ss_on and cfg.spinsync_estimate)
+    if est_ss:
+        ISSC = nx + np.arange(6 * NPREC)                 # constant part: 6 per orientation (sensor j, harmonic h), nK
+        ISSD = nx + 6 * NPREC + np.arange(6)             # drift: 6 (sensor j, harmonic h), nK
+        nx += 6 * NPREC + 6
+    clk_on = bool(cfg.xnav_on and (cfg.xnav_clock_bias_us > 0 or cfg.xnav_clock_y > 0))
+    est_clk = bool(cfg.xnav_on and cfg.xnav_clock_estimate)
+    if est_clk:
+        ICK = nx + np.arange(2)
+        nx += 2
     # body-frame attitude error (star tracker × CMB sensors): constant misalignment + Gauss-Markov
     # thermal drift, as states (in ″, for numerical conditioning)
     est_att = bool(att is not None and cfg.att_estimate)
@@ -1422,6 +1535,20 @@ def run(cfg: Config, progress=None) -> Results:
         x_init = np.concatenate([x_init, [0.0]])
         P0 = np.pad(P0, (0, 1))
         P0[ISD, ISD] = max(sig_sdb, 1e-9) ** 2
+    if est_sl:
+        x_init = np.concatenate([x_init, [sl_model / 1e-6]])
+        P0 = np.pad(P0, (0, 1))
+        P0[ISL, ISL] = (cfg.sidelobe_err_pct / 100 * abs(sl_model) / 1e-6) ** 2 + 1e-12
+    if est_ss:
+        x_init = np.concatenate([x_init, np.zeros(6 * NPREC + 6)])
+        P0 = np.pad(P0, (0, 6 * NPREC + 6))
+        P0[ISSC, ISSC] = max(cfg.spinsync_nK, 1e-3) ** 2
+        P0[ISSD, ISSD] = max(cfg.spinsync_drift_nK, 1e-3) ** 2
+    if est_clk:
+        x_init = np.concatenate([x_init, np.zeros(2)])
+        P0 = np.pad(P0, (0, 2))
+        P0[ICK[0], ICK[0]] = max(ph.C_KMS * cfg.xnav_clock_bias_us * 1e-6, 1e-6) ** 2
+        P0[ICK[1], ICK[1]] = max(ph.C_KMS * cfg.xnav_clock_y, 1e-12) ** 2
     if est_att:
         x_init = np.concatenate([x_init, np.zeros(6)])
         P0 = np.pad(P0, (0, 6))
@@ -1438,6 +1565,11 @@ def run(cfg: Config, progress=None) -> Results:
                  + ([f"load s{j + 1}" for j in range(4)] if est_load else [])
                  + (["zodiacal scale"] if est_zodi else [])
                  + (["solar Doppler bias"] if est_sdop else [])
+                 + (["sidelobe amplitude"] if est_sl else [])
+                 + ([f"spin-sync const o{k_ + 1} s{j_ + 2} {h_}" for k_ in range(NPREC) for j_ in range(3)
+                     for h_ in ("a1", "b1")] + [f"spin-sync drift s{j_ + 2} {h_}" for j_ in range(3)
+                                                for h_ in ("a1", "b1")] if est_ss else [])
+                 + (["clock offset", "clock frequency"] if est_clk else [])
                  + (["misalign. x", "misalign. y", "misalign. z", "att. drift x", "att. drift y", "att. drift z"]
                     if est_att else []))
     # reference scale: the filter prior, but position and velocity WITHOUT the DSN (10⁴ km, 1 km/s), to
@@ -1488,6 +1620,10 @@ def run(cfg: Config, progress=None) -> Results:
             bk_ = bidx(k_)
             P0[np.ix_(bk_, bk_)] += Pb_att
 
+    anw = [] if (cfg.anomaly_known or cfg.imu_on) else [
+        (float(a_) * ph.DAY, float(b_) * ph.DAY, sum(1 for d_ in (cfg.anomaly_days or ()) if a_ <= d_ < b_))
+        for a_, b_ in (cfg.anomaly_window_days or ())]
+
     def Qfun(dt):
         Q = np.zeros((nx, nx))
         # unmodeled acceleration: continuous white noise with the density of a Gauss-Markov (S = 2σ²τ)
@@ -1517,10 +1653,21 @@ def run(cfg: Config, progress=None) -> Results:
             Q[ILd, ILd] = (sig_ld / NK) ** 2 * (1 - np.exp(-2 * dt / tau_ld))
         elif load_on and not cfg.spin:               # not estimated: process noise in the biases (approximation)
             Q[7:11, 7:11] += np.eye(4) * 2 * sig_ld**2 / tau_ld * dt
+        if est_ss:                                   # spin-synchronous drift (same model as the truth)
+            Q[ISSD, ISSD] = max(cfg.spinsync_drift_nK, 1e-3) ** 2 * (1 - np.exp(-2 * dt / tau_ss))
         if est_sdop:                                 # solar Doppler bias (Gauss-Markov)
             Q[ISD, ISD] = max(sig_sdb, 1e-9) ** 2 * (1 - np.exp(-2 * dt / tau_sdb))
         if est_att:                                  # thermal drift of the alignment (same model as the truth)
             Q[IAd, IAd] = cfg.att_drift_arcsec**2 * (1 - np.exp(-2 * dt / att.tc)) if est_drift else 0.0
+        if anw:                                      # anomaly of unknown epoch: its variance spread over its window
+            t_mid = hold.get("t_pred", 0.0) + dt / 2
+            for a_, b_, n_ in anw:
+                if a_ <= t_mid < b_:
+                    qa = n_ * (cfg.anomaly_dv_mps * 1e-3) ** 2 / (b_ - a_)
+                    Q[:3, :3] += np.eye(3) * qa * dt**3 / 3
+                    Q[3:6, 3:6] += np.eye(3) * qa * dt
+                    Q[:3, 3:6] += np.eye(3) * qa * dt**2 / 2
+                    Q[3:6, :3] += np.eye(3) * qa * dt**2 / 2
         if ep_A > 0:                                 # thrust error (known statistics) during the arcs
             t_mid = hold.get("t_pred", 0.0) + dt / 2
             if any(a_ <= t_mid < b_ for a_, b_ in ep_arcs):
@@ -1561,6 +1708,10 @@ def run(cfg: Config, progress=None) -> Results:
             Xs[:, 3:6] += a_e * dt
         if est_gain:
             Xs[:, ID] *= np.exp(-dt / tau_g)
+        if est_clk:
+            Xs[:, ICK[0]] += Xs[:, ICK[1]] * dt
+        if est_ss:
+            Xs[:, ISSD] *= np.exp(-dt / tau_ss)
         return Xs
 
     def grav_grad(r, P_, srp_):
@@ -1621,6 +1772,11 @@ def run(cfg: Config, progress=None) -> Results:
             ph_g = np.exp(-dt / tau_g); xm[ID] *= ph_g
             idg = np.arange(nx)[ID]
             F[idg, idg] = ph_g
+        if est_clk:
+            xm[ICK[0]] += xm[ICK[1]] * dt
+            F[ICK[0], ICK[1]] = dt
+        if est_ss:
+            ph_ss = np.exp(-dt / tau_ss); xm[ISSD] *= ph_ss; F[ISSD, ISSD] = ph_ss
         return xm, F
 
     def h_cmb(Xs, tk):
@@ -1633,6 +1789,9 @@ def run(cfg: Config, progress=None) -> Results:
             m = geom.model_att(v, Xs[:, 6], np.zeros_like(db_), db_)
         else:
             m = geom.model(v, Xs[:, 6])
+        if sl_on and cfg.sidelobe_handling != "none":   # on-board model of the far-sidelobe pickup
+            coef = Xs[:, ISL] * 1e-6 if est_sl else np.full(len(Xs), sl_model)
+            m = m + coef[:, None] * geom.sidelobe_delta(v, Xs[:, 6], sl_ang, sl_az)
         if est_gain:                                 # z = T_ref + (1 + g)(T − T_ref) in DC channels; × (1 + g) in harmonics
             L = m.copy()
             L[:, geom.dc] -= T_ref
@@ -1646,6 +1805,12 @@ def run(cfg: Config, progress=None) -> Results:
             m[:, geom.dc] += Xs[:, ILd][:, geom.dc_sensor] * NK
         if est_zodi and hold.get("zb_geom") is geom:
             m = m - Xs[:, IZ][:, None] * (geom.B @ hold["zb"])[None]
+        if est_ss:                                   # spin-synchronous offsets of the ring harmonics a1, b1
+            m = m.copy()
+            c_ = ISSC[6 * geom.k:6 * geom.k + 6]
+            for j_ in range(3):
+                m[:, 2 + 3 * j_] += (Xs[:, c_[2 * j_]] + Xs[:, ISSD[2 * j_]]) * NK
+                m[:, 3 + 3 * j_] += (Xs[:, c_[2 * j_ + 1]] + Xs[:, ISSD[2 * j_ + 1]]) * NK
         return m + Xs[:, bidx(geom.k)] @ geom.B.T
 
     def h_cel(Xs, tk):
@@ -1737,6 +1902,10 @@ def run(cfg: Config, progress=None) -> Results:
     # one generator per measurement source (enabling one measurement does not change the draws of the others)
     rng_dsnm = np.random.default_rng(cfg.seed + 2237)
     rng_xn = np.random.default_rng(cfg.seed + 2243)
+    rng_ck = np.random.default_rng(cfg.seed + 2269)              # on-board clock (offset re-synchronized at each DSN pass)
+    clk_y0 = float(rng_ck.normal(0, cfg.xnav_clock_y)) if clk_on else 0.0
+    hold["clk_b"] = float(rng_ck.normal(0, cfg.xnav_clock_bias_us * 1e-6)) if clk_on else 0.0
+    hold["t_sync"] = t_start
     rng_ang = np.random.default_rng(cfg.seed + 2251)
 
     def rng_win(tk):
@@ -1826,7 +1995,7 @@ def run(cfg: Config, progress=None) -> Results:
             n_alc += 1
         elif kind in ("des", "anom") and cfg.imu_on:
             # IMU on at the event: the filter applies the measured ΔV and adds only the IMU error
-            dv_m, s_imu = imu_meas(imp_map.get(tk, np.zeros(3)))
+            dv_m, s_imu = imu_meas(imp_map.get(tk, np.zeros(3)), cfg.imu_window_des_s if kind == "des" else None)
             f.x[3:6] += dv_m
             f.P[3:6, 3:6] += np.eye(3) * s_imu**2
             n_imu += 1
@@ -1834,8 +2003,10 @@ def run(cfg: Config, progress=None) -> Results:
             # attitude impulse: known time, residual ΔV only through its statistics
             f.P[3:6, 3:6] += np.eye(3) * (cfg.desat_dv_mmps * 1e-6) ** 2
         elif kind == "anom":
-            # anomaly: time known from telemetry, unknown ΔV (statistics only)
-            f.P[3:6, 3:6] += np.eye(3) * (cfg.anomaly_dv_mps * 1e-3) ** 2
+            # anomaly: time known from telemetry, unknown ΔV (statistics only); with an unknown epoch the filter has
+            # only the process noise of the anomaly window
+            if cfg.anomaly_known:
+                f.P[3:6, 3:6] += np.eye(3) * (cfg.anomaly_dv_mps * 1e-3) ** 2
         elif kind == "sdop":
             # solar Doppler: v_r = r̂·v (heliocentric) + Gauss-Markov bias + noise
             xt = G([tk])[0]
@@ -1969,6 +2140,9 @@ def run(cfg: Config, progress=None) -> Results:
                 extra_b += kin_t - kin_e
                 kin_rec.append(np.atleast_1d(kin_t) * 1e6)
             z_avg = z_avg + geom.B @ extra_b
+            if sl_on:                              # far-sidelobe pickup (before the gain: it is sky signal)
+                z_avg = z_avg + cfg.sidelobe_frac * geom.sidelobe_delta(
+                    np.atleast_2d(v_obs_true(xt[3:])), np.array([T0_true]), sl_ang, sl_az, truth=True)[0]
             if cfg.intrinsic_dipole_uK > 0:        # intrinsic dipole: fixed pattern on the sky (no aberration)
                 T0a_ = np.array([T0_true])
                 z_avg = z_avg + (geom.model(v_int[None], T0a_, truth=True)
@@ -2010,6 +2184,19 @@ def run(cfg: Config, progress=None) -> Results:
                 hold["tld"] = tk
                 z[geom.dc] += hold["ld"][geom.dc_sensor]
                 load_rec.append(hold["ld"] * 1e9)
+            if ss_on:                              # spin-synchronous signal in a1, b1 of each ring sensor
+                if geom.k not in ss_const:
+                    ss_const[geom.k] = rng_ss.normal(0, cfg.spinsync_nK * 1e-9, (3, 2))
+                if hold.get("tss") is not None:
+                    ph_s = np.exp(-(tk - hold["tss"]) / tau_ss)
+                    hold["ssd"] = ph_s * hold["ssd"] + np.sqrt(1 - ph_s**2) * rng_ss.normal(0, sig_ssd, (3, 2))
+                else:
+                    hold["ssd"] = rng_ss.normal(0, sig_ssd, (3, 2))
+                hold["tss"] = tk
+                ss_ = ss_const[geom.k] + hold["ssd"]
+                for j_ in range(3):
+                    z[2 + 3 * j_] += ss_[j_, 0]
+                    z[3 + 3 * j_] += ss_[j_, 1]
             if flick is not None:
                 drift = flick.step(tk)
                 if flick_c is not None:
@@ -2071,6 +2258,13 @@ def run(cfg: Config, progress=None) -> Results:
                 return np.column_stack([rr, np.sum(dd * (X[:, 3:6] - vE_), axis=1) / rr])
             f.update(z_d, tk, R=np.diag(sig_d**2), hx=h_dsn)
             n_dsn += 1
+            if clk_on:                               # the DSN pass re-synchronizes the clock offset (not its frequency)
+                hold["t_sync"] = tk
+                hold["clk_b"] = float(rng_ck.normal(0, cfg.xnav_clock_bias_us * 1e-6))
+                if est_clk:
+                    f.x[ICK[0]] = 0.0
+                    f.P[ICK[0], :] = 0.0; f.P[:, ICK[0]] = 0.0
+                    f.P[ICK[0], ICK[0]] = max(ph.C_KMS * cfg.xnav_clock_bias_us * 1e-6, 1e-6) ** 2
         elif kind == "xnav":
             # XNAV: the pulse time of arrival, compared with the prediction at the barycenter, measures n̂·r (km);
             # assumes the phase ambiguity resolved and the on-board clock calibrated
@@ -2080,8 +2274,15 @@ def run(cfg: Config, progress=None) -> Results:
             else:
                 n_p, s_x = XNAV_DIRS[n_ang["xnav"] % len(XNAV_DIRS)], cfg.xnav_sigma_km
             xt = G([tk])[0]
+            s_x = s_x * cfg.xnav_sigma_scale
             z_x = np.array([n_p @ xt[:3]]) + rng_xn.normal(0, s_x, 1)
-            f.update(z_x, tk, R=np.eye(1) * s_x**2, hx=lambda X, t, n_p=n_p: (X[:, :3] @ n_p)[:, None])
+            if clk_on:                               # clock error: c·δt added to every range
+                z_x = z_x + ph.C_KMS * (hold["clk_b"] + clk_y0 * (tk - hold["t_sync"]))
+            if est_clk:
+                hx_x = (lambda X, t, n_p=n_p: (X[:, :3] @ n_p + X[:, ICK[0]])[:, None])
+            else:
+                hx_x = (lambda X, t, n_p=n_p: (X[:, :3] @ n_p)[:, None])
+            f.update(z_x, tk, R=np.eye(1) * s_x**2, hx=hx_x)
             n_ang["xnav"] += 1
         elif kind in ("ddor", "opn"):
             # ΔDOR: probe direction seen from Earth; optical navigation: Mars center direction seen from the probe
@@ -2167,6 +2368,10 @@ def run(cfg: Config, progress=None) -> Results:
                 n_excluded=n_excl, auto_repoints=n_auto_rep, n_att_lost=n_att_lost,
                 freq_ghz=nu, freq2_ghz=cfg.freq2_ghz, noise_factor=float(noise_factor),
                 chop=(dict(hz=float(cfg.chop_hz), factor=mod_factor) if chop_on else None),
+                sidelobe=(dict(frac=float(cfg.sidelobe_frac), model=sl_model, handling=cfg.sidelobe_handling,
+                               est=(float(f.x[ISL]) * 1e-6 if est_sl else None)) if sl_on else None),
+                spinsync=(dict(const_nK=float(cfg.spinsync_nK), drift_nK=float(cfg.spinsync_drift_nK)) if ss_on else None),
+                xnav_clock=(dict(y0=clk_y0, estimated=est_clk) if clk_on else None),
                 load=(dict(sig_nK=float(cfg.load_drift_nK), tau_h=float(cfg.load_tau_h), estimated=est_load,
                            rms_nK=float(np.sqrt(np.mean(np.square(load_rec)))) if load_rec else 0.0) if load_on else None),
                 sep=dict(bands=list(bands), w=[float(x) for x in sep_w], null=list(sep_null), method=cfg.sep_method),

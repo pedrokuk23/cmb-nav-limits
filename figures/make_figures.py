@@ -27,7 +27,7 @@ from matplotlib.lines import Line2D                              # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RES = os.path.join(HERE, "..", "results")
-plt.rcParams.update({"font.family": "serif", "font.size": 8, "axes.spines.top": False, "axes.spines.right": False})
+plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "font.family": "serif", "font.size": 8, "axes.spines.top": False, "axes.spines.right": False})
 
 C_LIGHT = 299792458.0
 K_B = 1.380649e-23
@@ -46,6 +46,21 @@ def save(fig, name):
 def rms(x):
     x = [float(v) for v in x]
     return float(np.sqrt(np.mean(np.square(x))))
+
+
+def rms_ci(x, level=68.0, n_boot=10000, seed=0):
+    """RMS over the seeds and its percentile bootstrap interval (resampling the seeds)."""
+    x = np.asarray([float(v) for v in x])
+    rng = np.random.default_rng(seed)
+    b = np.sqrt(np.mean(np.square(x[rng.integers(0, x.size, (n_boot, x.size))]), axis=1))
+    lo, hi = np.percentile(b, [50 - level / 2, 50 + level / 2])
+    return float(np.sqrt(np.mean(x ** 2))), float(lo), float(hi)
+
+
+def yerr(stats):
+    """Asymmetric error bars (2, N) from a list of (rms, lo, hi)."""
+    s_ = np.asarray(stats, dtype=float)
+    return np.vstack([s_[:, 0] - s_[:, 1], s_[:, 2] - s_[:, 0]])
 
 
 def read_csv(name):
@@ -93,7 +108,7 @@ def fig_timeseries():
         ax.semilogy(t, s, color=c, lw=0.7, ls=(0, (3, 2)), drawstyle="steps-post")
     ax.axvline(0, color="0.6", lw=0.6)
     ax.axvline(2, color="0.6", lw=0.6, ls=":")
-    ax.text(2.6, 4.5e-4, "$\\Delta V$ anomaly", fontsize=6, color="0.35")
+    ax.text(2.6, 4.5e-4, "$\\Delta V$ anomaly, 0.3 m/s per axis", fontsize=6, color="0.35")
     ax.set_xlabel("Days since start of tracking gap")
     ax.set_ylabel("Velocity error [m/s]")
     ax.set_xlim(-5, 61)
@@ -120,9 +135,15 @@ def fig_ladder():
     levels = [("No\nCMB", "dyn", None), ("Pre-\nsent", "today", "realistic"), ("Requi-\nrem.", "req", "requirements_sim"),
               ("Ratio", "ratio", "ratio_sim"), ("Metro-\nlogy", "metro", "metrology_sim"),
               ("Photon\nlimit", "limit", "limit_sim"), ("Photon\n(analyt.)", None, "limit")]
-    g_v, d_v, a_v = [], [], []
+    g_v, d_v, a_v, g_e = [], [], [], []
     for _, rc, dl in levels:
-        g_v.append(gap(rc) if rc else float(cal["limit"]["v error total [m/s]"]))
+        if rc:
+            st = rms_ci([r["ev_end"] for r in rr if r["group"] == "levels" and r["case"] == rc])
+        else:
+            v = float(cal["limit"]["v error total [m/s]"])
+            st = (v, v, v)
+        g_v.append(st[0])
+        g_e.append(st)
         d_v.append(pick(deep, "3", "Monthly DSN") if dl is None else pick(deep, "3", f"+ CMB {dl}"))
         a_v.append(pick(deep, "4b", "Dynamics only") if dl is None else pick(deep, "4b", f"CMB {dl}"))
     refs = [(gap("imu"), "IMU (gap)", "#2a78d6"),
@@ -131,9 +152,12 @@ def fig_ladder():
     x = np.arange(len(levels))
     w = 0.27
     fig, ax = plt.subplots(figsize=(3.5, 3.1))
-    ax.bar(x - w, g_v, w * 0.92, color="#2a78d6", label="60-d gap + $\\Delta V$, 1.5 AU")
-    ax.bar(x, d_v, w * 0.92, color="#eb6834", label="100 AU, monthly DSN")
-    ax.bar(x + w, a_v, w * 0.92, color="#1baf7a", label="100 AU, autonomous + $\\Delta V$")
+    ax.bar(x - w, g_v, w * 0.92, color="#2a78d6", label="60-d gap + $\\Delta V$, 1.5 AU (full sim.)",
+           yerr=yerr(g_e), error_kw=dict(lw=0.6, capsize=1.2, ecolor="0.2"))
+    ax.bar(x, d_v, w * 0.92, color="#f4b393", edgecolor="#eb6834", hatch="////", lw=0.5,
+           label="100 AU, monthly DSN (projection)")
+    ax.bar(x + w, a_v, w * 0.92, color="#a3dfc9", edgecolor="#1baf7a", hatch="\\\\\\\\", lw=0.5,
+           label="100 AU, auton. + $\\Delta V$ (projection)")
     ax.axvspan(5.5, 6.5, color="0.94", zorder=0)
     for y, lab, c in refs:
         ax.axhline(y, color=c, lw=0.8, ls=(0, (4, 2)), label=lab)
@@ -210,17 +234,21 @@ def fig_budget():
     rows = read_csv("floor_budget_study.csv")
     steps = [("A", "Ana-\nlytic"), ("B", "4\nbeams"), ("C", "White\nonly"),
              ("D", "+ sky"), ("E", "+ zodi"), ("F", "+ gain"), ("G", "+ load"), ("H", "+ att.")]
-    ev = [rms([r["ev_end"] for r in rows if r["step"] == k]) for k, _ in steps]
+    stats = [rms_ci([r["ev_end"] for r in rows if r["step"] == k]) for k, _ in steps]
+    ev = [st[0] for st in stats]
+    rr = read_csv("ratio_study.csv")
+    ref = lambda c: rms([r["ev_end"] for r in rr if r["group"] == "levels" and r["case"] == c]) * 1e3
     sv = [rms([r["sv_end"] for r in rows if r["step"] == k]) if k not in ("A", "B") else np.nan for k, _ in steps]
     x = np.arange(len(steps))
     fig, ax = plt.subplots(figsize=(3.5, 2.6))
     cols = ["0.65", "0.65"] + ["#1f77b4"] * 6
-    ax.bar(x, np.array(ev) * 1e3, 0.62, color=cols)
+    ax.bar(x, np.array(ev) * 1e3, 0.62, color=cols, yerr=yerr(stats) * 1e3,
+           error_kw=dict(lw=0.6, capsize=1.5, ecolor="0.35"))
     ax.plot(x, np.array(sv) * 1e3, "k_", ms=14, mew=1.2, label="Filter 1$\\sigma$")
     for xi, v in zip(x, ev):
         ax.text(xi, v * 1e3 * 1.04, f"{v * 1e3:.1f}", ha="center", va="bottom", fontsize=5.8)
-    ax.axhline(6.4, color="#2ca02c", lw=0.9, ls=(0, (4, 2)), label="IMU (6.4 mm/s)")
-    ax.axhline(2.8, color="#000000", lw=0.9, ls=(0, (4, 2)), label="XNAV (2.8 mm/s)")
+    ax.axhline(ref("imu"), color="#2ca02c", lw=0.9, ls=(0, (4, 2)), label=f"IMU ({ref('imu'):.1f} mm/s)")
+    ax.axhline(ref("xnav"), color="#000000", lw=0.9, ls=(0, (4, 2)), label=f"XNAV ({ref('xnav'):.1f} mm/s)")
     ax.axvline(1.5, color="0.6", lw=0.6, ls=":")
     ax.text(0.5, 13, "reduced\nmodel", ha="center", fontsize=5.8, color="0.35")
     ax.text(4.5, 36, "full simulator, photon-limit instrument", ha="center", fontsize=5.8, color="0.35")
@@ -271,7 +299,8 @@ def fig_consistency():
     ax.set_ylim(len(order) - 0.5, -1.0)
     ax.set_xlim(0, 2.6)
     ax.set_xlabel("Mean velocity NEES / 3")
-    ax.set_title("(b) Consistency per case (6 seeds)", fontsize=8)
+    n_s = len({r["seed"] for r in rows if r["filter"] == "ukf"})
+    ax.set_title(f"(b) Consistency per case ({n_s} seeds)", fontsize=8)
     for a_ in axs:
         a_.grid(color="0.9", lw=0.5)
         a_.set_axisbelow(True)
