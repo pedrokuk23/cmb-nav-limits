@@ -31,7 +31,7 @@ from cmbsim.deep import CMB_LEVELS, calibration_case                       # noq
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "results")
 FULL = os.path.join(OUT, "consistency_study.csv")
-SEEDS = range(1, 13)
+SEEDS = range(1, 101)
 LEVELS = {"requirements_sim": "req", "ratio_sim": "ratio", "metrology_sim": "metro", "limit_sim": "limit"}
 
 

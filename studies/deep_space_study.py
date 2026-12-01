@@ -28,7 +28,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from cmbsim.deep import CMB_LEVELS, DeepConfig, calibration_case, deep_metrics, run_deep   # noqa: E402
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "results")
-SEEDS = tuple(range(1, 7))
+SEEDS = tuple(range(1, 101))
 KEYS = [("r error plane of sky [km]", "r sky [km]"), ("1σ r plane of sky [km]", "1σ r sky [km]"),
         ("v error line of sight [m/s]", "v LOS [m/s]"), ("v error plane of sky [m/s]", "v sky [m/s]"),
         ("1σ v plane of sky [m/s]", "1σ v sky [m/s]")]
@@ -94,7 +94,7 @@ def main():
               "requirements": "0.30 (NET 0.3, chopper, 0.1″, 1 ppm)", "ideal": "0.38 (NET 1, no systematics)"}
     base = None
     for lvl in (None, "realistic", "requirements", "ideal"):
-        v = rms([calibration_case(lvl, seed=s)[0] for s in range(1, 13)])
+        v = rms([calibration_case(lvl, seed=s)[0] for s in SEEDS])
         base = v if lvl is None else base
         p = CMB_LEVELS.get(lvl, ("—", "—", "—"))
         L.append(f"| {lvl or 'dynamics only'} | {p[0]} | {p[1]} ({p[2]}) | {v:.3g} | {v / base:.2f} | {target[lvl]} |")

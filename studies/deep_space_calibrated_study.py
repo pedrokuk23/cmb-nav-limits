@@ -44,12 +44,12 @@ def main():
          "## Calibration (60 d gap at 1.5 AU, anomaly; 12 seeds)", "",
          "| Level | σ per day [m/s] | Bias [m/s] | v error [m/s] |", "|---|---|---|---|"]
     for lv in LEVELS:
-        v = E.rms([calibration_case(lv, seed=s)[0] for s in range(1, 13)])
+        v = E.rms([calibration_case(lv, seed=s)[0] for s in E.SEEDS])
         p = CMB_LEVELS[lv]
         L.append(f"| {lv} | {p[0]} | {p[1]} | {v:.3g} |")
     L.append("")
     rows = [dict(group="calibration", case=lv, **{"v error total [m/s]": E.rms([calibration_case(lv, seed=s)[0]
-                                                                                for s in range(1, 13)])})
+                                                                                for s in E.SEEDS])})
             for lv in LEVELS]
     with Pool(os.cpu_count() or 2) as pool:
         for g, cases in GROUPS.items():

@@ -45,7 +45,7 @@ OUT = EL.OUT
 CSV = os.path.join(OUT, "ratio_study.csv")
 MD = os.path.join(OUT, "ratio_study.md")
 GAP = 60.0
-SEEDS = tuple(range(1, 7))
+SEEDS = tuple(range(1, 25))
 ST = dict(st_catalog="hipparcos", st_mag_limit=7.0, st_exposure_s=0.01, st_boresight_deg=20.0)
 NOATT = dict(att_on=False)
 TILT = dict(spin_tilt_deg=20.0, prec_n=4)

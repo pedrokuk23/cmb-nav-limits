@@ -35,7 +35,7 @@ OUT = EL.OUT
 CSV = os.path.join(OUT, "one_over_f_study.csv")
 MD = os.path.join(OUT, "one_over_f_study.md")
 GAP = 60.0
-SEEDS = (1, 2)
+SEEDS = tuple(range(1, 7))
 NETS = (0.3, 1.0, 3.0, 10.0)
 ST = dict(st_catalog="hipparcos", st_mag_limit=7.0, st_exposure_s=0.01, st_boresight_deg=20.0)
 ONLY_1F = dict(att_on=False, gain_cal_ppm=0.0, gain_drift_ppm=0.0)   # isolates the 1/f noise

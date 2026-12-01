@@ -1,0 +1,81 @@
+"""Tests of the effects added in the revision (v1.1.0): far sidelobe, spin-synchronous systematic, IMU bias and
+misalignment, XNAV σ scale and clock, anomaly of unknown epoch (full simulator and reduced model)."""
+import numpy as np
+
+from cmbsim import physics as ph
+from test_simulator import _gap
+
+
+def test_sidelobe_delta_geometry():
+    """At zero angle the sidelobe sees the main beam (no pickup); at 60° the difference is of the order of the dipole."""
+    from cmbsim.simulator import Stare, Spin
+    v = ph.v_ssb()[None]
+    T0 = np.array([ph.T0_CMB])
+    for g in (Stare(np.array([1.0, 0.3, 0.0]), 1e-7, np.eye(4) * 1e-12),
+              Spin(np.array([1.0, 0.3, 0.0]), 1e-7, np.eye(4) * 1e-12)):
+        assert np.max(np.abs(g.sidelobe_delta(v, T0, 0.0, np.radians(90)))) < 1e-12
+        d = np.abs(g.sidelobe_delta(v, T0, np.radians(60), np.radians(90)))
+        assert 1e-4 < d.max() < 2 * 3.4e-3                               # K: at most ~ twice the dipole
+
+
+def test_sidelobe_and_spinsync_short_run():
+    """Short spinning run: an ignored 1e-3 sidelobe degrades the estimate; estimating its amplitude recovers it."""
+    from cmbsim.simulator import Config, run
+    kw = dict(end_day=20, seed=1, att_on=False, obs_analysis=False, spin=True, maneuvers_days=(),
+              sky_real=False, zodi_on=False, one_over_f=False, tech="litebird")
+    def ev(**k):
+        r = run(Config(**kw, **k))
+        return np.linalg.norm(r.x_est[-1, 3:6] - r.x_true[-1, 3:]) * 1e3, r
+    e0, r0 = ev()
+    e1, r1 = ev(sidelobe_frac=1e-3)
+    e2, r2 = ev(sidelobe_frac=1e-3, sidelobe_handling="estimate")
+    assert r0.info.get("sidelobe") is None or not r0.info["sidelobe"]
+    assert e1 > e0 and e2 < e1
+    _, r3 = ev(spinsync_nK=3.0)
+    assert r3.info["spinsync"]
+
+
+def test_imu_bias_and_misalignment_degrade_gap():
+    _, ev_i, _ = _gap(imu_on=True)
+    _, ev_b, _ = _gap(imu_on=True, imu_bias_ug=30.0)
+    _, ev_m, _ = _gap(imu_on=True, imu_misalign_mrad=10.0)
+    assert ev_b > ev_i and ev_m > ev_i
+
+
+def test_xnav_sigma_scale_and_clock():
+    _, ev_x, _ = _gap(xnav_on=True)
+    _, ev_s, _ = _gap(xnav_on=True, xnav_sigma_scale=30.0)
+    _, ev_c, _ = _gap(xnav_on=True, xnav_clock_y=1e-10, xnav_clock_bias_us=0.1)
+    r_e, ev_e, _ = _gap(xnav_on=True, xnav_clock_y=1e-10, xnav_clock_bias_us=0.1, xnav_clock_estimate=True)
+    assert ev_s > ev_x and ev_c > ev_x and ev_e < ev_c
+    assert r_e.info["xnav_clock"]
+
+
+def test_unknown_anomaly_epoch():
+    """Without the epoch the filter spreads the anomaly variance over the gap; with no sensor it still covers the
+    error, with XNAV the error grows with respect to the known-epoch case."""
+    unk = dict(anomaly_known=False, anomaly_window_days=((60.0, 100.0),))
+    _, ev_k, _ = _gap(xnav_on=True)
+    _, ev_u, _ = _gap(xnav_on=True, **unk)
+    assert ev_u > ev_k
+
+
+def test_reduced_model_new_options():
+    from cmbsim.deep import DeepConfig, run_deep, deep_metrics
+    base = dict(days=120, dsn_pass_days=7.0, dsn_until_day=30.0, anomaly_days=(60.0,))
+    m = lambda **k: deep_metrics(run_deep(DeepConfig(**base, **k)))["v error total [m/s]"]
+    x0, xs = m(xnav_on=True), m(xnav_on=True, xnav_sigma_scale=30.0)
+    xc, xe = m(xnav_on=True, xnav_clock_y=1e-11), m(xnav_on=True, xnav_clock_y=1e-11, xnav_clock_estimate=True)
+    assert xs > x0 and xc > x0 and xe <= xc
+    i0, ib = m(imu_on=True), m(imu_on=True, imu_bias_ug=30.0)
+    assert ib > i0
+    xu = m(xnav_on=True, anomaly_known=False, anomaly_window_days=((30.0, 120.0),))
+    assert xu > x0
+
+
+def test_defaults_unchanged():
+    """The new options are off by default: the v1.0.3 baseline is reproduced."""
+    from cmbsim.simulator import Config
+    c = Config()
+    assert c.anomaly_known and c.sidelobe_frac == 0 and c.spinsync_nK == 0 and c.spinsync_drift_nK == 0
+    assert c.imu_bias_ug == 0 and c.imu_misalign_mrad == 0 and c.xnav_sigma_scale == 1 and c.xnav_clock_y == 0
