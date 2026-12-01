@@ -13,6 +13,7 @@ python studies/chromatic_study.py --nproc "$NPROC"
 python studies/gap_timeseries.py
 python studies/systematics_study.py --nproc "$NPROC"
 python studies/competitor_study.py --part gap --nproc "$NPROC"
+python studies/competitor_study.py --part slow --nproc "$NPROC"
 python studies/reduced_model_validation_study.py --part full --nproc "$NPROC"
 python studies/gap_study.py --nproc "$NPROC"
 python studies/one_over_f_study.py --nproc "$NPROC"
