@@ -48,7 +48,8 @@ def sig(v, n=2):
         return "0"
     d = n - int(np.floor(np.log10(abs(v)))) - 1
     r = round(v, d)
-    return f"{r:.{max(d, 0)}f}"
+    txt = f"{abs(r):.{max(d, 0)}f}"
+    return txt if r >= 0 else r"\ensuremath{-}" + txt
 
 
 def put(name, value, source, n=2, scale=1.0):

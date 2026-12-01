@@ -285,7 +285,7 @@ NeesRefHi,1.00,consistency_study.csv
 NeesRefLo,0.88,consistency_study.csv
 NeesReq,3.17,consistency_study.csv
 NeesXnav,3.0,consistency_study.csv
-NoZodiPct,-2,validation_full.csv / validation_reduced.csv
+NoZodiPct,\ensuremath{-}2,validation_full.csv / validation_reduced.csv
 PfFallbacks,1,consistency_study.csv
 PfUpdates,2802,consistency_study.csv
 RecAstA,2,ratio_study.md recovery
@@ -351,7 +351,7 @@ SysLimSlNoneFivePct,0.30,systematics_study.csv
 SysLimSlNoneFour,0.045,systematics_study.csv
 SysLimSlNoneFourPct,53,systematics_study.csv
 SysLimSlNoneSix,0.029,systematics_study.csv
-SysLimSlNoneSixPct,-0.039,systematics_study.csv
+SysLimSlNoneSixPct,\ensuremath{-}0.039,systematics_study.csv
 SysLimSlNoneThree,0.37,systematics_study.csv
 SysLimSlNoneThreePct,1200,systematics_study.csv
 SysLimSlNoneThreeWithin,6.5,systematics_study.csv
