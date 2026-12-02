@@ -380,6 +380,79 @@ def deep():
     val()
 
 
+# ------------------------------------------------------------------------------------- 100 AU, full simulator (v1.2.0)
+def full_deep():
+    rows = read("deep_full_study.csv")
+    if rows is None:
+        return
+    src = "deep_full_study.csv"
+    F = [r for r in rows if r["model"] == "full"]
+    v = lambda c, col="v_sky": rms([r[col] for r in F if r["case"] == c])
+    has = lambda c: any(r["case"] == c for r in F)
+    put("NSeedsDeep", str(len({r["seed"] for r in F if r["case"] == "a_limit"})), src)
+    put("NSeedsDeepSens", str(len({r["seed"] for r in F if r["case"] == "a_limit_iv1"})), src)
+    lv = (("today", "Today"), ("req", "Req"), ("ratio", "Ratio"), ("metro", "Metro"), ("limit", "Limit"))
+    put("FdDsnCm", v("dsn"), src, 2, 100)
+    for k, m in lv:
+        put(f"FdDsn{m}Cm", v("dsn_" + k), src, 2, 100)
+    put("FdDsnGain", v("dsn") / v("dsn_limit"), src, 2)
+    put("FdDsnMetroGain", v("dsn") / v("dsn_metro"), src, 2)
+    put("FdWeeklyDdorCm", v("dsn_w_ddor"), src, 2, 100)
+    for c, m in (("a_dyn", "Dyn"), ("a_imu", "Imu"), ("a_xnav", "Xnav")) + tuple(("a_" + k, mm) for k, mm in lv):
+        put(f"FdAuto{m}SkyCm", v(c), src, 2, 100)
+        put(f"FdAuto{m}LosCm", v(c, "v_los"), src, 2, 100)
+        put(f"FdAuto{m}SkyMm", v(c), src, 2, 1000)
+        put(f"FdAuto{m}LosMm", v(c, "v_los"), src, 2, 1000)
+        put(f"FdAuto{m}Sky", v(c), src, 2)
+        put(f"FdAuto{m}Los", v(c, "v_los"), src, 2)
+    put("FdAutoImuOverLimit", v("a_imu") / v("a_limit"), src, 2)
+    for pre, m in (("u_", "Unk"), ("s_", "SlowThree"), ("s10_", "SlowTen")):
+        for k, mm in (("dyn", "Dyn"), ("imu", "Imu"), ("xnav", "Xnav"), ("metro", "Metro"), ("limit", "Limit")):
+            if has(pre + k):
+                put(f"Fd{mm}{m}SkyCm", v(pre + k), src, 2, 100)
+                put(f"Fd{mm}{m}SkyMm", v(pre + k), src, 2, 1000)
+    for c, m in (("a_imu_b3", "ImuBThree"), ("a_imu_b30", "ImuBThirty"), ("a_xnav_s30", "XnavSThirty"),
+                 ("a_xnav_y1e-11", "ClkEleven")):
+        put(f"Fd{m}SkyCm", v(c), src, 2, 100)
+        put(f"Fd{m}SkyMm", v(c), src, 2, 1000)
+    nees = lambda c: float(np.mean([float(r["nees"]) for r in F if r["case"] == c]))
+    cm = [c for c in ("dsn_metro", "dsn_limit", "a_metro", "a_limit", "u_limit", "s_limit") if has(c)]
+    put("FdNeesMax", max(nees(c) for c in cm), src, 2)
+    put("FdNeesLimit", nees("a_limit"), src, 2)
+    for c, m in (("dsn", "Dsn"), ("dsn_limit", "DsnLimit"), ("a_imu", "AutoImu"), ("a_limit", "AutoLimit"),
+                 ("a_xnav", "AutoXnav"), ("u_limit", "UnkLimit"), ("u_imu", "UnkImu")):
+        b = boot([r["v_sky"] for r in F if r["case"] == c])
+        for x, cm_ in zip(b, ("Lo", "Hi", "LoNf", "HiNf")):
+            put(f"FdInt{m}{cm_}Cm", x, src, 2, 100)
+    for iv, im in ((1.0, "One"), (3.0, "Three"), (30.0, "Thirty")):
+        for c, m in (("dsn", "Dsn"), ("dsn_limit", "DsnLimit"), ("a_imu", "AutoImu"), ("a_limit", "AutoLimit"),
+                     ("a_xnav", "AutoXnav")):
+            if has(f"{c}_iv{iv:g}"):
+                put(f"FdIv{im}{m}Cm", v(f"{c}_iv{iv:g}"), src, 2, 100)
+    for c, m in (("dsn_limit", "DsnLimit"), ("a_limit", "AutoLimit")):
+        if has(c + "_rep30"):
+            put(f"FdRep{m}Cm", v(c + "_rep30"), src, 2, 100)
+    xc = read("deep_full_crosscheck.csv")
+    if xc is None:
+        return
+    src = "deep_full_crosscheck.csv"
+    xv = lambda model, c: rms([r["v_sky"] for r in xc if r["model"] == model and r["case"] == c])
+    names = {"dsn": "Dsn", "dsn_metro": "DsnMetro", "dsn_limit": "DsnLimit", "a_dyn": "AutoDyn", "a_imu": "AutoImu",
+             "a_xnav": "AutoXnav", "a_metro": "AutoMetro", "a_limit": "AutoLimit", "u_limit": "UnkLimit",
+             "u_xnav": "UnkXnav", "s_imu": "SlowImu", "s_xnav": "SlowXnav"}
+    for c, m in names.items():
+        put(f"Xc{m}FullCm", xv("full", c), src, 2, 100)
+        put(f"Xc{m}RedCm", xv("reduced", c), src, 2, 100)
+    non = ("dsn", "a_dyn", "a_imu", "a_xnav", "u_dyn", "u_imu", "u_xnav", "s_imu", "s_xnav")
+    put("XcNonCmbPct", 100 * max(abs(xv("reduced", c) / xv("full", c) - 1) for c in non), src, 2)
+    cmb = ("dsn_limit", "dsn_metro", "a_limit", "a_metro", "a_ratio", "a_req", "u_limit", "u_metro", "s_limit")
+    q = [xv("full", c) / xv("reduced", c) for c in cmb]
+    put("XcCmbMin", min(q), src, 2)
+    put("XcCmbMax", max(q), src, 2)
+    put("XcNeesLimit", float(np.mean([float(r["nees"]) for r in xc if r["model"] == "full" and r["case"] == "a_limit"])),
+        src, 2)
+
+
 def val():
     full, red = read("validation_full.csv"), read("validation_reduced.csv")
     if full is None:
@@ -454,7 +527,7 @@ def main():
     ap.add_argument("--out", default=os.path.join(RES, "numbers.tex"))
     a = ap.parse_args()
     for f in (gap_levels, recovery, consistency, floor_budget, robustness_chromatic, gap_study, systematics,
-              competitor_gap, competitor_slow, deep, intervals):
+              competitor_gap, competitor_slow, deep, intervals, full_deep):
         f()
     cal = os.path.join(RES, "cmb_levels_calibrated.json")
     L = ["% Generated by studies/make_numbers.py from the files in results/ -- do not edit by hand.",

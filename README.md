@@ -29,8 +29,9 @@ tables they produced, and the scripts that draw the figures.
   particle filter are available as cross-checks.
 - **Reduced model.** `cmbsim/deep.py` is a linear model for year-long cruises at 5–300 AU. Its CMB velocimeter is
   abstract (velocity + Gauss–Markov bias + white noise) and calibrated against the full simulator on a common 60-day
-  gap case at 1.5 AU; `studies/deep_space_calibration_fit.py` reproduces the stored calibration. The 100 AU results
-  are therefore conditional on that error model.
+  gap case at 1.5 AU; `studies/deep_space_calibration_fit.py` reproduces the stored calibration. Since v1.2.0 the
+  100 AU results come from the full simulator (`deep_r0_au`, `studies/deep_full_study.py`); the reduced model is a
+  cross-check and is used for the distance sweep (5–300 AU) and the analytic photon floor.
 
 ## Installation
 
@@ -58,6 +59,7 @@ from their CSV if interrupted; delete the CSV to start over. `--nproc N` sets th
 | Sec. VI-A: 1/f, chopper and spin rate; alignment and gain requirements | `python studies/one_over_f_study.py` | `results/one_over_f_study.{csv,md}` | ~35 min |
 | Sec. VI-A, VI-B, VI-D, VI-G; Tables V, VII, IX (gap column): ratio receiver, load and alignment requirements, zodiacal modeling, CMB levels, lost-state recovery | `python studies/ratio_study.py` | `results/ratio_study.{csv,md}` | ~2.7 h |
 | Sec. V-E, Fig. 3: filter consistency (NEES; UKF vs EKF vs particle filter) | `python studies/consistency_study.py` | `results/consistency_study.{csv,md}`, `results/consistency_series.npz` | ~1 h |
+| Sec. VI-E, Table IX (100 AU, full simulator) and the cross-check with the reduced model | `python studies/deep_full_study.py` (then `--seeds 12 --prefix dsn_iv,dsn_limit_iv,a_imu_iv,a_limit_iv,a_xnav_iv,dsn_limit_rep30,a_limit_rep30`); `DEEP_CROSSCHECK=1 python studies/deep_full_study.py --cases ...` | `results/deep_full_study.{csv,md}`, `results/deep_full_crosscheck.{csv,md}` | ~1.5 h on 2 cores (~10 min on 18) |
 | Sec. V-D: calibration of the reduced-model CMB levels (one scale factor per level; writes `results/cmb_levels_calibrated.json`, which `cmbsim/deep.py` loads) | `python studies/deep_space_calibration_fit.py` | `results/deep_space_calibration_fit.{csv,md}` | ~9 min |
 | Sec. VI-E, Table IX (100 AU columns) | `python studies/deep_space_study.py` then `python studies/deep_space_calibrated_study.py` | `results/deep_space_study.{csv,md}`, `results/deep_space_calibrated_study.{csv,md}` | ~30 min each |
 | Fig. 4: velocity error during the 60-day gap | `python studies/gap_timeseries.py` | `results/gap_timeseries.npz` | ~3 min |

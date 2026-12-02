@@ -51,6 +51,12 @@ class Config:
     # trajectory
     departure: tuple = (2026, 10, 31)
     tof_days: float = 295.0
+    # deep-cruise scenario (use case 3): > 0 replaces the Earth-Mars transfer by a radial hyperbolic cruise that
+    # starts at deep_r0_au on the departure date (no Mars targeting; use with retarget=False, maneuvers_days=())
+    deep_r0_au: float = 0.0
+    deep_v_kms: float = 33.0         # heliocentric speed (precursor ~7 AU/yr)
+    deep_lon_deg: float = 255.0      # ecliptic direction (~heliosphere nose), as in cmbsim.deep
+    deep_lat_deg: float = 5.0
     start_day: float = 5.0          # cruise start (outside the Earth sphere of influence)
     end_day: float | None = None    # default: tof - 5 days
     # instrument
@@ -116,6 +122,9 @@ class Config:
     spin_rate_dps: float = 6.0      # spin rate [deg/s] (6 °/s = 1 rpm)
     spin_tilt_deg: float = 0.0      # tilt of the spin axis relative to anti-Sun (0 = anti-Sun axis)
     prec_n: int = 4                 # number of axis orientations on the cone (changes every window; stepped precession)
+    scan_cone_deg: float = 0.0      # > 0: at each re-pointing the reference axis moves on a cone of this half-angle
+    scan_step_deg: float = 90.0     # around anti-Sun, by this azimuth step (far from the Sun, where the anti-Sun
+                                    # direction no longer changes, e.g. at 100 AU; 0 = anti-Sun axis)
     destripe: bool = False          # spin + 1/f: estimates each sensor offset (destriping) instead of discarding a0
     destripe_model: str = "exact"   # 'exact': each slow 1/f component becomes one state per sensor; 'simple': 1 Gauss-Markov
     alpha_1f: float | None = None   # 1/f slope (None = instrument default; FAST measured ~0.65)
@@ -127,6 +136,8 @@ class Config:
     vssb_prior_kms: float = 0.08    # filter prior for the solar velocity error (per axis)
     # filter and scenario
     dsn_calibration: bool = True
+    init_sig_km: float | None = None # initial knowledge of the calibration (1σ per axis); None = 1 km and 0.1 m/s
+    init_sig_mmps: float = 1.0       # (used with init_sig_km) [mm/s]; deep cruise: years of earlier tracking
     dsn_pass_days: float = 0.0       # DSN passes during cruise: interval [days] (0 = initial calibration only)
     dsn_pass_h: float = 8.0          # duration of each pass [h] (one range and range-rate measurement per hour)
     dsn_range_m: float = 3.0         # range error (1σ)
@@ -231,6 +242,9 @@ class Config:
     sigma_acel: float = 1e-12       # km/s², unmodeled accelerations (1σ; 1e-12 km/s² = 1 nm/s²)
     accel_tau_h: float = 24.0       # correlation time of the unmodeled acceleration
     sigma_acel_true: float | None = None  # unmodeled acceleration of the truth (None = the same the filter assumes)
+    acc_slow_nms: float = 0.0       # > 0: slow non-gravitational acceleration (RTG thermal recoil, Pioneer-like),
+                                    # Gauss-Markov in truth and filter (3 estimated states), 1σ per axis [nm/s²]
+    acc_slow_tau_d: float = 1000.0  # its correlation time [days]
     dyn_mismatch: bool = True       # the truth has model errors unknown to the filter
     srp_err_pct: float = 5.0        # error of the radiation pressure coefficient C_R·A/m (1σ)
     srp_estimate: bool = True       # the filter estimates the radiation pressure error (1 state)
@@ -323,6 +337,11 @@ def reference_transfer(cfg: Config):
     'hyperbola': perigee of the departure hyperbola (altitude dep_alt_km) with the Lambert v∞ (or the targeted one)."""
     ph.set_ephemeris(cfg.ephem)
     jd0 = ph.julian_date(*cfg.departure)
+    if cfg.deep_r0_au > 0:
+        la, lo = np.deg2rad(cfg.deep_lat_deg), np.deg2rad(cfg.deep_lon_deg)
+        u0 = np.array([np.cos(la) * np.cos(lo), np.cos(la) * np.sin(lo), np.sin(la)])
+        return jd0, cfg.deep_r0_au * ph.AU_KM * u0, cfg.deep_v_kms * u0, dict(deep=True, r0_au=cfg.deep_r0_au,
+                                                                             targeted=False, departure="deep")
     hyp = cfg.departure_model == "hyperbola" and ph.default_planets()[1] == "earth_c"
     rE, vE = ph.planet_state("earth_c" if hyp else "earth", jd0)
     rM, vM = ph.planet_state("mars", jd0 + cfg.tof_days)
@@ -980,7 +999,9 @@ def run(cfg: Config, progress=None) -> Results:
     x = np.concatenate([r0, v0])
     if cfg.injection_err_mps > 0:                    # injection dispersion (the DSN calibrates the state on day 5)
         x[3:6] += np.random.default_rng(cfg.seed + 2719).normal(0, cfg.injection_err_mps * 1e-3, 3)
-    if traj_info.get("departure") == "hyperbola":
+    if traj_info.get("departure") == "deep":
+        x = ph.Dynamics(jd0).propagate(x, 0.0, t_start, max_step=3600.0) if t_start > 0 else x
+    elif traj_info.get("departure") == "hyperbola":
         # departure: from the perigee of the hyperbola (300 km) with the Sun, Earth, Moon and planets to cruise start
         x = departure_leg(jd0, x, t_start)[0]
     else:
@@ -1050,6 +1071,17 @@ def run(cfg: Config, progress=None) -> Results:
         acc_true[0] = rng_acc.normal(0, sig_at, 3)
         for k_ in range(1, nseg):
             acc_true[k_] = phi_a * acc_true[k_ - 1] + np.sqrt(1 - phi_a**2) * rng_acc.normal(0, sig_at, 3)
+    if cfg.acc_slow_nms > 0:                  # slow acceleration (estimated by the filter): added to the truth
+        if acc_true is None:
+            acc_seg = 6 * 3600.0
+            acc_true = np.zeros((int(np.ceil((t_end - t_start) / acc_seg)) + 1, 3))
+        sig_s, phi_s = cfg.acc_slow_nms * 1e-12, np.exp(-acc_seg / (cfg.acc_slow_tau_d * ph.DAY))
+        rng_s = np.random.default_rng(cfg.seed + 8941)
+        a_s_ = rng_s.normal(0, sig_s, 3)
+        for k_ in range(len(acc_true)):
+            if k_:
+                a_s_ = phi_s * a_s_ + np.sqrt(1 - phi_s**2) * rng_s.normal(0, sig_s, 3)
+            acc_true[k_] += a_s_
     # electric propulsion: the filter knows the nominal profile; the truth has magnitude and pointing errors
     ep_A = cfg.ep_accel_mms2 * 1e-6 if cfg.ep_on else 0.0            # km/s²
     ep_arcs = [(a_ * ph.DAY, b_ * ph.DAY) for a_, b_ in cfg.ep_arcs] if cfg.ep_on else []
@@ -1268,7 +1300,14 @@ def run(cfg: Config, progress=None) -> Results:
     rng_bias = np.random.default_rng(cfg.seed + 1717)       # statistical-sky biases per pointing
 
     def new_pointing(t):
-        xt = G([t])[0]
+        xt = G([t])[0].copy()
+        if cfg.scan_cone_deg > 0:                     # free scan strategy: reference axis on a cone around anti-Sun
+            a0_ = ph.unit(xt[:3])
+            f1_, f2_ = ph.perpendicular_basis(a0_)
+            ps_ = np.deg2rad(cfg.scan_step_deg) * PT.get("n_scan", 0)
+            PT["n_scan"] = PT.get("n_scan", 0) + 1
+            th_ = np.deg2rad(cfg.scan_cone_deg)
+            xt[:3] = np.linalg.norm(xt[:3]) * (np.cos(th_) * a0_ + np.sin(th_) * (np.cos(ps_) * f1_ + np.sin(ps_) * f2_))
         roll = 0.0
         if sky is not None and not cfg.spin and cfg.gal_avoid:
             # free roll about the anti-Sun axis: choose the one that keeps the sensors farthest
@@ -1494,11 +1533,18 @@ def run(cfg: Config, progress=None) -> Results:
         IAm = nx + np.arange(3)
         IAd = nx + 3 + np.arange(3)
         nx += 6
+    est_acs = cfg.acc_slow_nms > 0
+    if est_acs:                                        # slow acceleration (km/s², ecliptic), Gauss-Markov
+        IAS = nx + np.arange(3)
+        nx += 3
+        sig_as, tau_as = cfg.acc_slow_nms * 1e-12, cfg.acc_slow_tau_d * ph.DAY
 
     def bidx(k):
         return np.arange(7, 11) if k == 0 else IHB0 + 4 * (k - 1) + np.arange(4)
     sig_epb = ep_A * np.hypot(cfg.ep_mag_bias_pct / 100, np.deg2rad(cfg.ep_point_bias_deg)) if ep_A > 0 else 0.0
     s_r, s_v = (1.0, 1e-4) if cfg.dsn_calibration else (1e4, 1.0)
+    if cfg.dsn_calibration and cfg.init_sig_km is not None:      # prior knowledge from earlier tracking
+        s_r, s_v = cfg.init_sig_km, cfg.init_sig_mmps * 1e-6
     x_init = np.concatenate([Xg[0, :3] + rng.normal(0, s_r, 3), Xg[0, 3:] + rng.normal(0, s_v, 3),
                              [ph.T0_CMB], np.zeros(4), np.zeros(3)])
     P0 = np.diag([s_r**2] * 3 + [s_v**2] * 3 + [ph.T0_CMB_SIG**2] + [0.0] * 4 + [cfg.vssb_prior_kms**2] * 3)
@@ -1564,6 +1610,10 @@ def run(cfg: Config, progress=None) -> Results:
         P0 = np.pad(P0, (0, 6))
         P0[IAm, IAm] = max(cfg.att_misalign_arcsec, 1e-3) ** 2
         P0[IAd, IAd] = max(cfg.att_drift_arcsec, 1e-3) ** 2 if est_drift else 1e-12
+    if est_acs:
+        x_init = np.concatenate([x_init, np.zeros(3)])
+        P0 = np.pad(P0, (0, 3))
+        P0[IAS, IAS] = sig_as**2
     # ---- observability analysis (Gu et al. 2018; Fisher/Cramér-Rao) ------------------------
     st_labels = (["r_x", "r_y", "r_z", "v_x", "v_y", "v_z", "T0", "bias 1", "bias 2", "bias 3", "bias 4",
                   "δv_Sun x", "δv_Sun y", "δv_Sun z"]
@@ -1581,7 +1631,8 @@ def run(cfg: Config, progress=None) -> Results:
                                                 for h_ in ("a1", "b1")] if est_ss else [])
                  + (["clock offset", "clock frequency"] if est_clk else [])
                  + (["misalign. x", "misalign. y", "misalign. z", "att. drift x", "att. drift y", "att. drift z"]
-                    if est_att else []))
+                    if est_att else [])
+                 + (["slow acc. x", "slow acc. y", "slow acc. z"] if est_acs else []))
     # reference scale: the filter prior, but position and velocity WITHOUT the DSN (10⁴ km, 1 km/s), to
     # measure what the measurements themselves determine
     S0 = np.sqrt(np.clip(np.diag(P0), 0, None))
@@ -1674,11 +1725,14 @@ def run(cfg: Config, progress=None) -> Results:
             Q[ISD, ISD] = max(sig_sdb, 1e-9) ** 2 * (1 - np.exp(-2 * dt / tau_sdb))
         if est_att:                                  # thermal drift of the alignment (same model as the truth)
             Q[IAd, IAd] = cfg.att_drift_arcsec**2 * (1 - np.exp(-2 * dt / att.tc)) if est_drift else 0.0
+        if est_acs:
+            Q[IAS, IAS] = sig_as**2 * (1 - np.exp(-2 * dt / tau_as))
         if anw:                                      # anomaly of unknown epoch: its variance spread over its window
-            t_mid = hold.get("t_pred", 0.0) + dt / 2
+            t0_ = hold.get("t_pred", 0.0)
             for a_, b_, n_ in anw:
-                if a_ <= t_mid < b_:
-                    qa = n_ * (cfg.anomaly_dv_mps * 1e-3) ** 2 / (b_ - a_)
+                ov = min(b_, t0_ + dt) - max(a_, t0_)   # overlap of the step with the window (steps may be long)
+                if ov > 0:
+                    qa = n_ * (cfg.anomaly_dv_mps * 1e-3) ** 2 / (b_ - a_) * ov / dt
                     Q[:3, :3] += np.eye(3) * qa * dt**3 / 3
                     Q[3:6, 3:6] += np.eye(3) * qa * dt
                     Q[:3, 3:6] += np.eye(3) * qa * dt**2 / 2
@@ -1727,6 +1781,11 @@ def run(cfg: Config, progress=None) -> Results:
             Xs[:, ICK[0]] += Xs[:, ICK[1]] * dt
         if est_ss:
             Xs[:, ISSD] *= np.exp(-dt / tau_ss)
+        if est_acs:                                  # slow acceleration: constant over the step, then decays
+            a_e = Xs[:, IAS]
+            Xs[:, :3] += 0.5 * a_e * dt**2
+            Xs[:, 3:6] += a_e * dt
+            Xs[:, IAS] *= np.exp(-dt / tau_as)
         return Xs
 
     def grav_grad(r, P_, srp_):
@@ -1792,6 +1851,15 @@ def run(cfg: Config, progress=None) -> Results:
             F[ICK[0], ICK[1]] = dt
         if est_ss:
             ph_ss = np.exp(-dt / tau_ss); xm[ISSD] *= ph_ss; F[ISSD, ISSD] = ph_ss
+        if est_acs:
+            a_e = xm[IAS].copy()
+            xm[:3] += 0.5 * a_e * dt**2
+            xm[3:6] += a_e * dt
+            ph_as = np.exp(-dt / tau_as)
+            F[:3, IAS] = 0.5 * dt**2 * np.eye(3)
+            F[3:6, IAS] = dt * np.eye(3)
+            F[IAS, IAS] = ph_as
+            xm[IAS] *= ph_as
         return xm, F
 
     def h_cmb(Xs, tk):
@@ -2367,7 +2435,7 @@ def run(cfg: Config, progress=None) -> Results:
                 sdop=(np.array(sdop_rec) if sdop_rec else None),
                 xnav_sigma_km=(xnav_sig_ely.tolist() if cfg.xnav_model == "ely" else [cfg.xnav_sigma_km]),
                 tcm_dv_total_mps=float(sum(d_ for _, d_ in tcm_rec)), n_ddor=n_ang["ddor"], n_opnav=n_ang["opn"], n_xnav=n_ang["xnav"], ephem=ph.EPHEM["source"],
-                bplane=bplane_metrics(jd0 + tk_end / ph.DAY, G([tk_end])[0], f.x[:6].copy(), f.P[:6, :6].copy(),
+                bplane=None if traj_info.get("deep") else bplane_metrics(jd0 + tk_end / ph.DAY, G([tk_end])[0], f.x[:6].copy(), f.P[:6, :6].copy(),
                                      (R_MARS_KM + cfg.rp_alt_km) if traj_info.get("targeted") else None,
                                      cfg.tof_days * ph.DAY - tk_end),
                 filt=dict(type=cfg.filter_type, time=dict(ftime), n_state=int(nx), ess=(np.array(f.ess) if cfg.filter_type == "pf" else None)),

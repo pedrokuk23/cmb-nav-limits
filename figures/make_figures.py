@@ -3,7 +3,7 @@
   Fig. 1  fig_photon_limit.pdf  photon-noise floor of a CMB velocimeter, eq. (6) of the article (no data needed)
   Fig. 4  fig_timeseries.pdf    velocity error during the 60-day gap        <- results/gap_timeseries.npz
   Fig. 6  fig_ladder.pdf        CMB sensor levels versus competing sensors  <- results/ratio_study.csv,
-                                                                               results/deep_space_study.csv,
+                                                                               results/deep_full_study.csv,
                                                                                results/deep_space_calibrated_study.csv
   Fig. 5  fig_requirements.pdf  ratio receiver: gain, load and alignment     <- results/ratio_study.csv
   Fig. 7  fig_budget.pdf        floor budget, analytic floor to instrument   <- results/floor_budget_study.csv
@@ -124,40 +124,43 @@ def fig_timeseries():
 
 
 def fig_ladder():
-    """Fig. 6: velocity error per CMB level in the three scenarios of Table VI of the article."""
+    """Fig. 6: velocity error per CMB level in the three scenarios of Table IX of the article (since v1.2.0 the 100 AU
+    columns come from the full simulator; the analytic floor from the reduced model)."""
     rr = read_csv("ratio_study.csv")
     gap = lambda c: rms([r["ev_end"] for r in rr if r["group"] == "levels" and r["case"] == c])
     cal = {r["case"]: r for r in read_csv("deep_space_calibrated_study.csv")}
     deep = read_csv("deep_space_calibrated_study.csv")
-    base = read_csv("deep_space_study.csv")
+    full = [r for r in read_csv("deep_full_study.csv") if r["model"] == "full"]
+    fsky = lambda c: rms_ci([r["v_sky"] for r in full if r["case"] == c])
     sky = "v error plane of sky [m/s]"
     pick = lambda rows, grp, case: float(next(r[sky] for r in rows if r["group"] == grp and r["case"] == case))
-    levels = [("No\nCMB", "dyn", None), ("Pre-\nsent", "today", "realistic"), ("Requi-\nrem.", "req", "requirements_sim"),
-              ("Ratio", "ratio", "ratio_sim"), ("Metro-\nlogy", "metro", "metrology_sim"),
-              ("Photon\nlimit", "limit", "limit_sim"), ("Photon\n(analyt.)", None, "limit")]
-    g_v, d_v, a_v, g_e = [], [], [], []
-    for _, rc, dl in levels:
+    levels = [("No\nCMB", "dyn", ""), ("Pre-\nsent", "today", "_today"), ("Requi-\nrem.", "req", "_req"),
+              ("Ratio", "ratio", "_ratio"), ("Metro-\nlogy", "metro", "_metro"),
+              ("Photon\nlimit", "limit", "_limit"), ("Photon\n(analyt.)", None, None)]
+    g_e, d_e, a_e = [], [], []
+    for _, rc, sfx in levels:
         if rc:
-            st = rms_ci([r["ev_end"] for r in rr if r["group"] == "levels" and r["case"] == rc])
+            g_e.append(rms_ci([r["ev_end"] for r in rr if r["group"] == "levels" and r["case"] == rc]))
+            d_e.append(fsky("dsn" + sfx))
+            a_e.append(fsky("a" + (sfx or "_dyn")))
         else:
             v = float(cal["limit"]["v error total [m/s]"])
-            st = (v, v, v)
-        g_v.append(st[0])
-        g_e.append(st)
-        d_v.append(pick(deep, "3", "Monthly DSN") if dl is None else pick(deep, "3", f"+ CMB {dl}"))
-        a_v.append(pick(deep, "4b", "Dynamics only") if dl is None else pick(deep, "4b", f"CMB {dl}"))
+            g_e.append((v, v, v))
+            d = pick(deep, "3", "+ CMB limit"); d_e.append((d, d, d))
+            a = pick(deep, "4b", "CMB limit"); a_e.append((a, a, a))
     refs = [(gap("imu"), "IMU (gap)", "#2a78d6"),
-            (pick(base, "2", "Weekly DSN + ΔDOR 5 nrad"), "DSN + weekly $\\Delta$DOR (100 AU)", "#eb6834"),
-            (pick(deep, "4b", "XNAV"), "XNAV (100 AU, auton.)", "#1baf7a")]
+            (fsky("dsn_w_ddor")[0], "DSN + weekly $\\Delta$DOR (100 AU)", "#eb6834"),
+            (fsky("a_imu")[0], "IMU (100 AU, auton.)", "#7a4fc9"),
+            (fsky("a_xnav")[0], "XNAV (100 AU, auton.)", "#1baf7a")]
     x = np.arange(len(levels))
     w = 0.27
+    ek = dict(lw=0.6, capsize=1.2, ecolor="0.2")
     fig, ax = plt.subplots(figsize=(3.5, 3.1))
-    ax.bar(x - w, g_v, w * 0.92, color="#2a78d6", label="60-d gap + $\\Delta V$, 1.5 AU (full sim.)",
-           yerr=yerr(g_e), error_kw=dict(lw=0.6, capsize=1.2, ecolor="0.2"))
-    ax.bar(x, d_v, w * 0.92, color="#f4b393", edgecolor="#eb6834", hatch="////", lw=0.5,
-           label="100 AU, monthly DSN (projection)")
-    ax.bar(x + w, a_v, w * 0.92, color="#a3dfc9", edgecolor="#1baf7a", hatch="\\\\\\\\", lw=0.5,
-           label="100 AU, auton. + $\\Delta V$ (projection)")
+    ax.bar(x - w, [e[0] for e in g_e], w * 0.92, color="#2a78d6", label="60-d gap + $\\Delta V$, 1.5 AU",
+           yerr=yerr(g_e), error_kw=ek)
+    ax.bar(x, [e[0] for e in d_e], w * 0.92, color="#eb6834", label="100 AU, monthly DSN", yerr=yerr(d_e), error_kw=ek)
+    ax.bar(x + w, [e[0] for e in a_e], w * 0.92, color="#1baf7a", label="100 AU, auton. + $\\Delta V$",
+           yerr=yerr(a_e), error_kw=ek)
     ax.axvspan(5.5, 6.5, color="0.94", zorder=0)
     for y, lab, c in refs:
         ax.axhline(y, color=c, lw=0.8, ls=(0, (4, 2)), label=lab)
@@ -170,7 +173,7 @@ def fig_ladder():
     ax.set_ylim(1e-3, 1.5)
     ax.set_xlim(-0.55, 6.5)
     ax.grid(axis="y", color="0.9", lw=0.5)
-    fig.tight_layout(rect=(0, 0, 1, 0.84))
+    fig.tight_layout(rect=(0, 0, 1, 0.82))
     save(fig, "fig_ladder")
 
 
