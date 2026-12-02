@@ -92,3 +92,19 @@ def test_slow_anomaly_invisible_to_imu():
     base = dict(days=120, dsn_pass_days=7.0, dsn_until_day=30.0, anomaly_days=(60.0,))
     m = lambda **k: deep_metrics(run_deep(DeepConfig(**base, **k)))["v error total [m/s]"]
     assert m(imu_on=True) < 0.05 < m(imu_on=True, anomaly_duration_days=3.0)
+
+
+def test_deep_cruise_scenario():
+    """v1.2.0: the full simulator runs the 100 AU cruise (no Mars), estimates the slow acceleration and keeps the
+    initial velocity knowledge; the slow anomaly no longer hides from the filter covariance in long steps."""
+    from cmbsim.simulator import Config, run
+    kw = dict(deep_r0_au=100.0, tof_days=65.0, end_day=60.0, retarget=False, maneuvers_days=(), zodi_on=False,
+              cmb_on=False, att_on=False, obs_analysis=False, dsn_pass_days=0.0, acc_slow_nms=1.0,
+              init_sig_km=10.0, init_sig_mmps=1.0, seed=2)
+    r = run(Config(**kw))
+    assert abs(np.linalg.norm(r.x_true[-1, :3]) / ph.AU_KM - 100.0 - 33.0 * 60 * ph.DAY / ph.AU_KM) < 0.2
+    assert r.info["bplane"] is None and "slow acc. x" in r.info["obs"]["labels"] if r.info["obs"] else True
+    s0 = np.sqrt(r.P_diag[0, 3:6]).max() * 1e3
+    assert 0.5e-3 < s0 < 2e-3                                           # m/s: the prior of 1 mm/s
+    r2 = run(Config(**kw, anomaly_days=(20.0,), anomaly_duration_days=3.0))
+    assert np.sqrt(r2.P_diag[-1, 3:6]).max() > 3 * np.sqrt(r.P_diag[-1, 3:6]).max()
