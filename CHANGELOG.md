@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.2.1 (2026-12-02) — re-release of v1.2.0
+
+- Same code and results as v1.2.0 below. The GitHub release and Zenodo record named v1.2.0
+  (DOI 10.5281/zenodo.24760501) were created before the v1.2.0 commit was pushed and therefore archive the
+  v1.1.0 code; use v1.2.1.
+
 ## v1.2.0 (2026-12-02) — use case 3 (100 AU) in the full simulator
 
 - Deep-cruise scenario in the full simulator (`deep_r0_au`, `deep_v_kms`, `deep_lon_deg`, `deep_lat_deg`): radial
