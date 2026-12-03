@@ -109,6 +109,36 @@ for _c in ("dsn", "dsn_limit", "a_imu", "a_limit", "a_xnav"):
                                     None)
 for _c in ("dsn_limit", "a_limit"):
     CASES[f"{_c}_rep30"] = (f"{CASES[_c][0]}, re-pointed every 30 d", {**CASES[_c][1], "repoint_days": 30.0}, None)
+# robustness (v1.2.2, answers to the scientific review of v1.2.1), 12 seeds
+# (1) truth/filter mismatch of the non-gravitational acceleration, without retuning the filter
+MISMATCH = {
+    "s3": ("slow acc. 3× larger in the truth", dict(acc_slow_true_nms=3.0)),
+    "s03": ("slow acc. 3× smaller in the truth", dict(acc_slow_true_nms=0.3)),
+    "t100": ("slow acc. correlation 100 d in the truth (filter 1000 d)", dict(acc_slow_true_tau_d=100.0)),
+    "f10": ("fast acc. 10× larger in the truth", dict(sigma_acel_true=1e-12)),
+    "det": ("unmodeled constant 1 nm/s² along Sun→probe", dict(acc_det_nms=1.0)),
+    "nf": ("filter without slow-acc. states; truth: slow acc. + constant 1 nm/s²",
+           dict(acc_slow_nms=0.0, acc_slow_true_nms=1.0, acc_slow_true_tau_d=1000.0, acc_det_nms=1.0)),
+}
+for _m, (_n, _kw) in MISMATCH.items():
+    for _c in ("dsn", "dsn_limit", "a_imu", "a_limit", "a_xnav"):
+        CASES[f"mm_{_m}_{_c}"] = (f"{CASES[_c][0]}; {_n}", {**CASES[_c][1], **_kw}, None)
+# (2) observational architecture: attitude strategy and DSN geometry
+for _c in ("dsn_limit", "a_limit"):
+    for _r in (60.0, 90.0, 180.0):
+        CASES[f"ar_rep{_r:g}_{_c}"] = (f"{CASES[_c][0]}, re-pointed every {_r:g} d", {**CASES[_c][1], "repoint_days": _r},
+                                      None)
+    for _cone in (20.0, 45.0):
+        CASES[f"ar_tilt{_cone:g}_{_c}"] = (f"{CASES[_c][0]}, fixed axis {_cone:g}° from anti-Sun",
+                                          {**CASES[_c][1], "scan_cone_deg": _cone, "scan_step_deg": 0.0}, None)
+for _d, (_n, _kw) in {"w": ("weekly DSN", dict(dsn_pass_days=7.0)), "q": ("quarterly DSN", dict(dsn_pass_days=91.0)),
+                      "h4": ("monthly 4 h passes", dict(dsn_pass_h=4.0)),
+                      "ddor": ("monthly DSN + ΔDOR", dict(dsn_ddor=True, ddor_nrad=5.0)),
+                      "st": ("monthly DSN from the stations", dict(dsn_stations=True))}.items():
+    CASES[f"ar_{_d}_dsn"] = (_n, {**DSN, **NOCMB, **_kw}, None)
+    CASES[f"ar_{_d}_dsn_limit"] = (f"{_n} + CMB photon limit", {**DSN, **LV["limit"], **_kw}, None)
+CASES["ar_st_a_imu"] = ("IMU, stations in the first 30 d", {**CASES["a_imu"][1], "dsn_stations": True}, None)
+CASES["ar_st_a_limit"] = ("CMB photon limit, stations in the first 30 d", {**CASES["a_limit"][1], "dsn_stations": True}, None)
 FIELDS = ["model", "case", "seed", "r_au", "v_tot", "v_los", "v_sky", "s_los", "s_sky", "nees", "sec"]
 
 

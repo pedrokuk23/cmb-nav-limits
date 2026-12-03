@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.2.2 (2026-12-03) — robustness of the 100 AU results
+
+- Truth/filter mismatch of the non-gravitational acceleration without retuning the filter
+  (`acc_slow_true_nms`, `acc_slow_true_tau_d`, unmodeled constant `acc_det_nms`; the truth slow acceleration can now
+  exist without filter states).
+- DSN range and range rate from the three DSN complexes on the rotating Earth (`dsn_stations`).
+- `studies/deep_full_study.py`: robustness cases `mm_*` (dynamics mismatch) and `ar_*` (re-pointing interval, tilted
+  fixed axis, DSN cadence, pass length, ΔDOR, stations), 12 seeds; new macros in `results/numbers.tex`.
+- 1 new test, 54 in total. Default configurations and all v1.2.1 results are unchanged.
+
 ## v1.2.1 (2026-12-02) — re-release of v1.2.0
 
 - Same code and results as v1.2.0 below. The GitHub release and Zenodo record named v1.2.0

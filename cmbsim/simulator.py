@@ -155,6 +155,8 @@ class Config:
     # tracking gaps and solar conjunction (use case 1)
     dsn_gaps: tuple = ()             # intervals without DSN or ΔDOR [(start_day, end_day), ...]
     dsn_sep_min_deg: float = 0.0     # cuts DSN and ΔDOR when the Sun–Earth–probe angle (SEP) is below this (0 = no cut)
+    dsn_stations: bool = False       # range and range rate from the DSN complex with the highest elevation (Goldstone,
+                                     # Madrid, Canberra on the rotating Earth) instead of the Earth center
     dsn_plasma: bool = False         # adds solar plasma (Cassini model) to the range-rate error
     # anomaly: unknown impulse (safe mode, stuck thruster); time known from telemetry
     anomaly_days: tuple = ()         # anomaly days
@@ -245,6 +247,9 @@ class Config:
     acc_slow_nms: float = 0.0       # > 0: slow non-gravitational acceleration (RTG thermal recoil, Pioneer-like),
                                     # Gauss-Markov in truth and filter (3 estimated states), 1σ per axis [nm/s²]
     acc_slow_tau_d: float = 1000.0  # its correlation time [days]
+    acc_slow_true_nms: float | None = None   # truth only (model mismatch): σ of the slow acceleration (None = filter's)
+    acc_slow_true_tau_d: float | None = None # truth only: its correlation time (None = filter's)
+    acc_det_nms: float = 0.0        # truth only: constant, unmodeled acceleration along the Sun→probe direction [nm/s²]
     dyn_mismatch: bool = True       # the truth has model errors unknown to the filter
     srp_err_pct: float = 5.0        # error of the radiation pressure coefficient C_R·A/m (1σ)
     srp_estimate: bool = True       # the filter estimates the radiation pressure error (1 state)
@@ -363,6 +368,26 @@ def reference_transfer(cfg: Config):
 
 
 R_EARTH_KM = 6378.137
+# DSN complexes: geodetic latitude, east longitude [deg]
+DSN_SITES = ((35.43, 243.11), (40.43, 355.75), (-35.40, 148.98))
+OMEGA_EARTH = 7.2921159e-5                       # rad/s
+
+
+def dsn_station(jd, los):
+    """Position and velocity [km, km/s] of the DSN complex with the highest elevation toward ``los`` (Earth→probe),
+    relative to the Earth center, J2000 ecliptic. GMST from the IAU 1982 linear term (enough for geometry)."""
+    th = np.deg2rad(280.46061837 + 360.98564736629 * (jd - 2451545.0))
+    u = ph.unit(np.asarray(los, float))
+    best = None
+    for lat, lon in DSN_SITES:
+        la, lo = np.deg2rad(lat), np.deg2rad(lon) + th
+        n_eq = np.array([np.cos(la) * np.cos(lo), np.cos(la) * np.sin(lo), np.sin(la)])
+        v_eq = OMEGA_EARTH * R_EARTH_KM * np.array([-np.cos(la) * np.sin(lo), np.cos(la) * np.cos(lo), 0.0])
+        r_, v_ = ph.EQ_TO_ECL @ (R_EARTH_KM * n_eq), ph.EQ_TO_ECL @ v_eq
+        el = float(ph.unit(r_) @ u)
+        if best is None or el > best[0]:
+            best = (el, r_, v_)
+    return best[1], best[2]
 
 
 def departure_state(jd0, vinf_vec, alt_km):
@@ -1071,11 +1096,17 @@ def run(cfg: Config, progress=None) -> Results:
         acc_true[0] = rng_acc.normal(0, sig_at, 3)
         for k_ in range(1, nseg):
             acc_true[k_] = phi_a * acc_true[k_ - 1] + np.sqrt(1 - phi_a**2) * rng_acc.normal(0, sig_at, 3)
-    if cfg.acc_slow_nms > 0:                  # slow acceleration (estimated by the filter): added to the truth
+    s_true = cfg.acc_slow_nms if cfg.acc_slow_true_nms is None else cfg.acc_slow_true_nms
+    t_true = cfg.acc_slow_tau_d if cfg.acc_slow_true_tau_d is None else cfg.acc_slow_true_tau_d
+    if s_true > 0 or cfg.acc_det_nms != 0:   # slow acceleration (estimated by the filter if acc_slow_nms > 0) in the truth
         if acc_true is None:
             acc_seg = 6 * 3600.0
             acc_true = np.zeros((int(np.ceil((t_end - t_start) / acc_seg)) + 1, 3))
-        sig_s, phi_s = cfg.acc_slow_nms * 1e-12, np.exp(-acc_seg / (cfg.acc_slow_tau_d * ph.DAY))
+        if cfg.acc_det_nms != 0:              # unmodeled constant acceleration along Sun→probe (e.g., RTG/thermal)
+            for k_ in range(len(acc_true)):
+                acc_true[k_] += cfg.acc_det_nms * 1e-12 * ph.unit(x[:3] + x[3:6] * k_ * acc_seg)   # straight-line direction
+    if s_true > 0:
+        sig_s, phi_s = s_true * 1e-12, np.exp(-acc_seg / (t_true * ph.DAY))
         rng_s = np.random.default_rng(cfg.seed + 8941)
         a_s_ = rng_s.normal(0, sig_s, 3)
         for k_ in range(len(acc_true)):
@@ -2327,6 +2358,9 @@ def run(cfg: Config, progress=None) -> Results:
             # DSN tracking: range and range rate relative to the Earth center
             xt = G([tk])[0]
             rE_, vE_ = ph.planet_state("earth", jd0 + tk / ph.DAY)
+            if cfg.dsn_stations:                     # station on the rotating Earth (best-placed complex)
+                rs_, vs_ = dsn_station(jd0 + tk / ph.DAY, xt[:3] - rE_)
+                rE_, vE_ = rE_ + rs_, vE_ + vs_
             d_ = xt[:3] - rE_
             rho = np.linalg.norm(d_)
             sig_d = dsn_sig
