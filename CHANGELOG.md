@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.2.4 (2026-12-03) — figure layout
+
+- Fig. 5(a) (`fig_requirements`): legend no longer overlaps the curves (y axis to 0.62 m/s); Fig. 3(a)
+  (`fig_consistency`): room for the legend below the ±3σ band. Same data; no change to the simulator, studies,
+  results or tests.
+
 ## v1.2.3 (2026-12-03) — test fix
 
 - `tests/test_revision.py::test_truth_filter_mismatch_and_dsn_stations` compared the final filter covariances of two
