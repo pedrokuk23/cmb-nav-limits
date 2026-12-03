@@ -200,8 +200,8 @@ def fig_requirements():
     ax.set_xlabel("Gain drift [ppm]")
     ax.set_ylabel("Velocity error [m/s]")
     ax.set_title("(a) Gain", fontsize=8)
-    ax.set_ylim(0, 0.46)
-    ax.legend(fontsize=5.2, frameon=False, loc="upper left", ncol=1)
+    ax.set_ylim(0, 0.62)                         # headroom: the legend sits above the curves (max ~0.33 m/s)
+    ax.legend(fontsize=5.2, frameon=False, loc="upper left", ncol=1, handlelength=2.6)
     ax = axs[1]
     x, y, s_ = curve("load", "total")
     ax.plot(x, y, color="#d62728", marker="s", ms=4, lw=1.3, label="Error")
@@ -281,7 +281,7 @@ def fig_consistency():
     ax.axhline(3, color="0.5", lw=0.6)
     ax.axhline(-3, color="0.5", lw=0.6)
     ax.set_xlim(0, 60)
-    ax.set_ylim(-5, 5)
+    ax.set_ylim(-6.5, 5)                        # room for the legend below the ±3σ band
     ax.set_xlabel("Days since start of tracking gap")
     ax.set_ylabel("Velocity error / filter $\\sigma$")
     ax.set_title("(a) Normalized error per axis (one seed)", fontsize=8)
