@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.2.3 (2026-12-03) — test fix
+
+- `tests/test_revision.py::test_truth_filter_mismatch_and_dsn_stations` compared the final filter covariances of two
+  runs with different truths at a relative tolerance of 1e-6 and could fail on another platform (difference ~2e-6).
+  The covariances are identical only until the first measurement; afterwards the UKF evaluates the measurement model at
+  its own estimate, which depends on the truth, so they differ at second order (~1e-5). The test now checks exact
+  equality before the first DSN pass and a documented bound of 1e-3 afterwards. No change to the simulator or results.
+
 ## v1.2.2 (2026-12-03) — robustness of the 100 AU results
 
 - Truth/filter mismatch of the non-gravitational acceleration without retuning the filter
