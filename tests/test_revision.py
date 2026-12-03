@@ -118,7 +118,13 @@ def test_truth_filter_mismatch_and_dsn_stations():
               init_sig_km=10.0, init_sig_mmps=1.0, seed=3)
     r0 = run(Config(**kw))
     r1 = run(Config(**kw, acc_slow_true_nms=3.0, acc_det_nms=1.0))
-    assert np.allclose(r0.P_diag[-1], r1.P_diag[-1], rtol=1e-6)       # same filter model
+    # Same filter model: before the first measurement (DSN pass on day 12) the covariance depends only on the prior
+    # and the process noise, so it must be identical; after the updates the UKF evaluates the measurement model at its
+    # own estimate, which differs between the two truths (by ~10 km at 1.5e10 km here), so the covariance differs at
+    # second order only. Bound: 1e-3 relative (observed ~1e-5 at most).
+    k = np.searchsorted(r0.t, 10.0 * ph.DAY)
+    assert np.array_equal(r0.P_diag[:k], r1.P_diag[:k])
+    assert np.max(np.abs(r1.P_diag / r0.P_diag - 1)) < 1e-3
     assert np.linalg.norm(r0.x_true[-1, 3:] - r1.x_true[-1, 3:]) > 1e-6       # different truth (> 1 mm/s)
     r2 = run(Config(**kw, dsn_stations=True))
     assert r2.info["n_dsn"] == r0.info["n_dsn"]
