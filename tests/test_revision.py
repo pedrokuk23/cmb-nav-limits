@@ -108,3 +108,19 @@ def test_deep_cruise_scenario():
     assert 0.5e-3 < s0 < 2e-3                                           # m/s: the prior of 1 mm/s
     r2 = run(Config(**kw, anomaly_days=(20.0,), anomaly_duration_days=3.0))
     assert np.sqrt(r2.P_diag[-1, 3:6]).max() > 3 * np.sqrt(r.P_diag[-1, 3:6]).max()
+
+
+def test_truth_filter_mismatch_and_dsn_stations():
+    """v1.2.2: truth-only acceleration parameters leave the filter unchanged; DSN station geometry is consistent."""
+    from cmbsim.simulator import Config, run, dsn_station
+    kw = dict(deep_r0_au=100.0, tof_days=65.0, end_day=60.0, retarget=False, maneuvers_days=(), zodi_on=False,
+              cmb_on=False, att_on=False, obs_analysis=False, dsn_pass_days=7.0, acc_slow_nms=1.0,
+              init_sig_km=10.0, init_sig_mmps=1.0, seed=3)
+    r0 = run(Config(**kw))
+    r1 = run(Config(**kw, acc_slow_true_nms=3.0, acc_det_nms=1.0))
+    assert np.allclose(r0.P_diag[-1], r1.P_diag[-1], rtol=1e-6)       # same filter model
+    assert np.linalg.norm(r0.x_true[-1, 3:] - r1.x_true[-1, 3:]) > 1e-6       # different truth (> 1 mm/s)
+    r2 = run(Config(**kw, dsn_stations=True))
+    assert r2.info["n_dsn"] == r0.info["n_dsn"]
+    rs, vs = dsn_station(2461345.5, [0.0, 0.0, 1.0])
+    assert abs(np.linalg.norm(rs) - 6378.137) < 1e-6 and 0.2 < np.linalg.norm(vs) < 0.47

@@ -432,6 +432,23 @@ def full_deep():
     for c, m in (("dsn_limit", "DsnLimit"), ("a_limit", "AutoLimit")):
         if has(c + "_rep30"):
             put(f"FdRep{m}Cm", v(c + "_rep30"), src, 2, 100)
+    # robustness (v1.2.2): truth/filter mismatch and observational architecture, 12 seeds
+    M = {"s3": "SThree", "s03": "SThird", "t100": "THundred", "f10": "FTen", "det": "Det", "nf": "Nf"}
+    C = {"dsn": "Dsn", "dsn_limit": "DsnLimit", "a_imu": "AutoImu", "a_limit": "AutoLimit", "a_xnav": "AutoXnav"}
+    for m, mm in M.items():
+        for c, cc in C.items():
+            if has(f"mm_{m}_{c}"):
+                put(f"Mm{mm}{cc}Cm", v(f"mm_{m}_{c}"), src, 2, 100)
+                put(f"Mm{mm}{cc}Nees", float(np.mean([float(r["nees"]) for r in F if r["case"] == f"mm_{m}_{c}"])), src, 2)
+    A = {"rep60": "RepSixty", "rep90": "RepNinety", "rep180": "RepOneEighty", "tilt20": "TiltTwenty",
+         "tilt45": "TiltFortyFive", "w": "Weekly", "q": "Quarterly", "h4": "FourH", "ddor": "Ddor", "st": "St"}
+    for a_, aa in A.items():
+        for c, cc in (("dsn", "Dsn"), ("dsn_limit", "DsnLimit"), ("a_limit", "AutoLimit"), ("a_imu", "AutoImu")):
+            if has(f"ar_{a_}_{c}"):
+                put(f"Ar{aa}{cc}Cm", v(f"ar_{a_}_{c}"), src, 2, 100)
+                put(f"Ar{aa}{cc}LosCm", v(f"ar_{a_}_{c}", "v_los"), src, 2, 100)
+        if has(f"ar_{a_}_dsn") and has(f"ar_{a_}_dsn_limit"):
+            put(f"Ar{aa}Gain", v(f"ar_{a_}_dsn") / v(f"ar_{a_}_dsn_limit"), src, 2)
     xc = read("deep_full_crosscheck.csv")
     if xc is None:
         return
